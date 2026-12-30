@@ -919,6 +919,21 @@ _RAW_EXACT_ZH_NAMES = {
     "COC(=O)OCc1ccccc1": "碳酸甲基苄酯",
     "c1ccc2c(c1)OCO2": "1,3-苯并二氧杂环戊烯 (胡椒环)",
     "c1ccc2c(c1)OCCO2": "1,4-苯并二氧六环",
+    "c1ccc(-c2ccccc2-c2ccccc2)cc1": "邻三联苯",
+    "c1ccc(-c2cccc(-c3ccccc3)c2)cc1": "间三联苯",
+    "c1ccc(-c2ccc(-c3ccccc3)cc2)cc1": "对三联苯",
+    "Brc1ccccc1-c1ccccc1": "2-溴联苯",
+    "Brc1cccc(-c2ccccc2)c1": "3-溴联苯",
+    "Brc1ccc(-c2ccccc2)cc1": "4-溴联苯",
+    "Clc1ccccc1-c1ccccc1": "2-氯联苯",
+    "Clc1ccc(-c2ccccc2)cc1": "4-氯联苯",
+    "Ic1ccccc1-c1ccccc1": "2-碘联苯",
+    "Ic1ccc(-c2ccccc2)cc1": "4-碘联苯",
+    "Oc1ccccc1-c1ccccc1": "2-苯基苯酚",
+    "Oc1ccc(-c2ccccc2)cc1": "4-苯基苯酚",
+    "Nc1ccccc1-c1ccccc1": "2-氨基联苯",
+    "Nc1ccc(-c2ccccc2)cc1": "4-氨基联苯",
+    "Cc1ccc(-c2ccccc2)cc1": "4-甲基联苯",
     "Oc1ccccc1OCCl": "2-(氯甲氧基)苯酚",
     "Oc1ccccc1OCBr": "2-(溴甲氧基)苯酚",
     "Oc1ccccc1OCCCl": "2-(2-氯乙氧基)苯酚",
@@ -1801,6 +1816,7 @@ _RING_PARENT_SPECS = [
     ("C1CCOCC1", "四氢吡喃", False),
     ("C1CCOC1", "四氢呋喃", False),
     ("C1COCO1", "1,3-二氧戊环", False),
+    ("c1ccc(-c2ccccc2)cc1", "联苯", False),
     ("c1ccccc1", "苯", False),
 ]
 
@@ -1938,6 +1954,11 @@ def _sidechain_simple_name(mol, sc_atoms, attach_idx):
         if any(mol.GetAtomWithIdx(nb.GetIdx()).GetSymbol() == "O" for nb in a0.GetNeighbors() if nb.GetIdx() in sc_atoms):
             return "乙氧羰基"
         return None
+    if len(sc_atoms) == 6 and all(
+        mol.GetAtomWithIdx(i).GetSymbol() == "C" and mol.GetAtomWithIdx(i).GetIsAromatic()
+        for i in sc_atoms
+    ):
+        return "苯基"
     return None
 
 

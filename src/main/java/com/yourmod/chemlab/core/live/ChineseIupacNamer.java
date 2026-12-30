@@ -56,7 +56,7 @@ public final class ChineseIupacNamer {
         if (t.contains("衍生物 (") || t.endsWith("衍生物")) return true;
         if (t.startsWith("未知化合物") || t.startsWith("未知物 #")) return true;
         if (t.equals("芳基重氮盐") || t.startsWith("芳基重氮盐 (")) return true;
-        if (t.startsWith("芳基环") || t.startsWith("芳基双环") || t.startsWith("芳基多环")) return true;
+        if (t.contains("芳基环") || t.contains("芳基双环") || t.contains("芳基多环")) return true;
         for (String p : PLACEHOLDER_PREFIXES) {
             if (t.startsWith(p)) return true;
         }
@@ -971,8 +971,17 @@ public final class ChineseIupacNamer {
         return comps;
     }
 
-    /** 通用环原子识别（基于 Tarjan 桥边排除：非桥边上的两端原子必在环内，O(V+E) 无死循环） */
+    /** 通用环原子与非桥边（环边）识别（基于 Tarjan 算法，O(V+E) 无死循环） */
     private static Set<Integer> findRingAtoms(MolGraph g) {
+        return findRingAtomsAndEdges(g, null);
+    }
+
+    private static long edgeKey(int a, int b) {
+        int lo = Math.min(a, b), hi = Math.max(a, b);
+        return (((long) lo) << 32) | (hi & 0xffffffffL);
+    }
+
+    private static Set<Integer> findRingAtomsAndEdges(MolGraph g, @Nullable Set<Long> ringEdgesOut) {
         int n = g.atoms.size();
         int[] disc = new int[n];
         int[] low = new int[n];
@@ -981,28 +990,31 @@ public final class ChineseIupacNamer {
         int[] timer = {0};
         for (int i = 0; i < n; i++) {
             if (disc[i] == -1) {
-                dfsBridge(g, i, -1, disc, low, timer, ringAtoms);
+                dfsBridge(g, i, -1, disc, low, timer, ringAtoms, ringEdgesOut);
             }
         }
         return ringAtoms;
     }
 
-    private static void dfsBridge(MolGraph g, int u, int parent, int[] disc, int[] low, int[] timer, Set<Integer> ringAtoms) {
+    private static void dfsBridge(MolGraph g, int u, int parent, int[] disc, int[] low, int[] timer,
+                                  Set<Integer> ringAtoms, @Nullable Set<Long> ringEdgesOut) {
         disc[u] = low[u] = timer[0]++;
         for (int v : g.neighborsOf(u)) {
             if (v == parent) continue;
             if (disc[v] == -1) {
-                dfsBridge(g, v, u, disc, low, timer, ringAtoms);
+                dfsBridge(g, v, u, disc, low, timer, ringAtoms, ringEdgesOut);
                 low[u] = Math.min(low[u], low[v]);
                 if (low[v] <= disc[u]) {
                     ringAtoms.add(u);
                     ringAtoms.add(v);
+                    if (ringEdgesOut != null) ringEdgesOut.add(edgeKey(u, v));
                 }
             } else {
                 low[u] = Math.min(low[u], disc[v]);
                 if (disc[v] < disc[u]) {
                     ringAtoms.add(u);
                     ringAtoms.add(v);
+                    if (ringEdgesOut != null) ringEdgesOut.add(edgeKey(u, v));
                 }
             }
         }
@@ -1011,10 +1023,11 @@ public final class ChineseIupacNamer {
     /** 尝试按「常见苯并杂环/稠芳环/单杂芳环 + 环外侧链」生成准确中文 IUPAC 名 */
     private static String tryNameRingPlusSidechain(MolGraph g) {
         if (g.atoms.size() < 5) return null;
-        Set<Integer> ringAtoms = findRingAtoms(g);
+        Set<Long> ringEdges = new HashSet<>();
+        Set<Integer> ringAtoms = findRingAtomsAndEdges(g, ringEdges);
         if (ringAtoms.size() < 5) return null;
 
-        // 按连通环簇划分（如单稠环系统）
+        // 按非桥边（共边稠合）划分连通环簇，使联苯/三联苯等单键相连的多苯环自然分为多个独立簇
         List<Set<Integer>> clusters = new ArrayList<>();
         Set<Integer> seen = new HashSet<>();
         for (int ri : ringAtoms) {
@@ -1027,28 +1040,70 @@ public final class ChineseIupacNamer {
                 int u = q.poll();
                 cl.add(u);
                 for (int nb : g.neighborsOf(u)) {
-                    if (ringAtoms.contains(nb) && seen.add(nb)) q.add(nb);
+                    if (ringAtoms.contains(nb) && ringEdges.contains(edgeKey(u, nb)) && seen.add(nb)) {
+                        q.add(nb);
+                    }
                 }
             }
             clusters.add(cl);
         }
-        // 选取最大环簇作为主母体（且暂仅对单主环簇应用，避免破坏多环联苯等）
-        if (clusters.size() != 1) return null;
-        Set<Integer> core = new LinkedHashSet<>(clusters.get(0));
-        // 纳入直接与核心环相连的环外 =O / =S 原子（如 苯并[1,3]二氧杂环戊烯-2-酮）
-        List<Integer> extraDbl = new ArrayList<>();
-        for (int ci : core) {
-            for (Bond b : g.bondsOf(ci)) {
-                int nb = b.other(ci);
-                if (!core.contains(nb) && !ringAtoms.contains(nb) && b.order == 2) {
-                    String sym = g.atoms.get(nb).symbol;
-                    if ("O".equals(sym) || "S".equals(sym)) extraDbl.add(nb);
+        // 选取主母体（单稠环系统，或 2/3 个直接相连的苯环：联苯/三联苯）
+        Set<Integer> core;
+        String coreName;
+        if (clusters.size() == 1) {
+            core = new LinkedHashSet<>(clusters.get(0));
+            // 纳入直接与核心环相连的环外 =O / =S 原子（如 苯并[1,3]二氧杂环戊烯-2-酮）
+            List<Integer> extraDbl = new ArrayList<>();
+            for (int ci : core) {
+                for (Bond b : g.bondsOf(ci)) {
+                    int nb = b.other(ci);
+                    if (!core.contains(nb) && !ringAtoms.contains(nb) && b.order == 2) {
+                        String sym = g.atoms.get(nb).symbol;
+                        if ("O".equals(sym) || "S".equals(sym)) extraDbl.add(nb);
+                    }
                 }
             }
+            core.addAll(extraDbl);
+            coreName = identifyKnownRingCore(g, clusters.get(0), extraDbl);
+        } else if (clusters.size() == 2 && isAllBenzeneClusters(g, clusters)) {
+            boolean directlyLinked = false;
+            for (Bond b : g.bonds) {
+                if (b.order == 1 && ((clusters.get(0).contains(b.a) && clusters.get(1).contains(b.b))
+                        || (clusters.get(1).contains(b.a) && clusters.get(0).contains(b.b)))) {
+                    directlyLinked = true;
+                    break;
+                }
+            }
+            if (!directlyLinked) return null;
+            core = new LinkedHashSet<>(clusters.get(0));
+            core.addAll(clusters.get(1));
+            coreName = "联苯";
+        } else if (clusters.size() == 3 && g.atoms.size() == 18 && isAllBenzeneClusters(g, clusters)) {
+            List<List<Integer>> attachOnCluster = Arrays.asList(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+            for (Bond b : g.bonds) {
+                if (b.order != 1) continue;
+                int ca = -1, cb = -1;
+                for (int ci = 0; ci < 3; ci++) {
+                    if (clusters.get(ci).contains(b.a)) ca = ci;
+                    if (clusters.get(ci).contains(b.b)) cb = ci;
+                }
+                if (ca >= 0 && cb >= 0 && ca != cb) {
+                    attachOnCluster.get(ca).add(b.a);
+                    attachOnCluster.get(cb).add(b.b);
+                }
+            }
+            for (int ci = 0; ci < 3; ci++) {
+                if (attachOnCluster.get(ci).size() == 2) {
+                    int dist = shortestRingDist(g, attachOnCluster.get(ci).get(0), attachOnCluster.get(ci).get(1));
+                    if (dist == 1) return "邻三联苯";
+                    if (dist == 2) return "间三联苯";
+                    if (dist == 3) return "对三联苯";
+                }
+            }
+            return "三联苯";
+        } else {
+            return null;
         }
-        core.addAll(extraDbl);
-
-        String coreName = identifyKnownRingCore(g, clusters.get(0), extraDbl);
         if (coreName == null) return null;
         if (core.size() == g.atoms.size()) return coreName;
 
@@ -1150,6 +1205,24 @@ public final class ChineseIupacNamer {
         if (n == 5 && nC == 4 && nN == 1 && (nAromN == 1 || ringDbl >= 2)) return "吡咯";
         if (n == 6 && nC == 6 && nO == 0 && nN == 0 && nS == 0 && (nArom == 6 || ringDbl >= 3)) return "苯";
         return null;
+    }
+
+    private static boolean isAllBenzeneClusters(MolGraph g, List<Set<Integer>> clusters) {
+        for (Set<Integer> cl : clusters) {
+            if (cl.size() != 6) return false;
+            int nC = 0, nArom = 0, ringDbl = 0;
+            for (int i : cl) {
+                Atom a = g.atoms.get(i);
+                if ("C".equals(a.symbol)) nC++;
+                if (a.aromatic) nArom++;
+            }
+            if (nC != 6) return false;
+            for (Bond b : g.bonds) {
+                if (b.order == 2 && cl.contains(b.a) && cl.contains(b.b)) ringDbl++;
+            }
+            if (nArom < 6 && ringDbl < 3) return false;
+        }
+        return true;
     }
 
     private static Set<Integer> extractSidechain(MolGraph g, Set<Integer> core, int start) {
