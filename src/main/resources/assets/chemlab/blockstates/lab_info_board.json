@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "chemlab:block/lab_info_board"
+    },
+    "facing=east": {
+      "model": "chemlab:block/lab_info_board",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "chemlab:block/lab_info_board",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "chemlab:block/lab_info_board",
+      "y": 270
+    }
+  }
+}

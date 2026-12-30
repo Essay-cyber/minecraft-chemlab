@@ -1,0 +1,571 @@
+{
+  "ambientocclusion": false,
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "metal": "chemlab:block/stand_metal",
+    "body": "chemlab:block/vacuum_pump_body",
+    "water": "chemlab:block/vacuum_pump_water",
+    "glass": "chemlab:block/reaction_flask_glass",
+    "inner": "chemlab:block/condenser_inner_glass",
+    "frosted": "chemlab:block/frosted_glass",
+    "particle": "chemlab:block/vacuum_pump_body"
+  },
+  "elements": [
+    {
+      "name": "dewar_base",
+      "from": [
+        3.0,
+        -8.0,
+        3.0
+      ],
+      "to": [
+        13.0,
+        -6.6,
+        13.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal",
+          "uv": [
+            3.0,
+            14.6,
+            13.0,
+            16.0
+          ]
+        },
+        "east": {
+          "texture": "#metal",
+          "uv": [
+            3.0,
+            14.6,
+            13.0,
+            16.0
+          ]
+        },
+        "south": {
+          "texture": "#metal",
+          "uv": [
+            3.0,
+            14.6,
+            13.0,
+            16.0
+          ]
+        },
+        "west": {
+          "texture": "#metal",
+          "uv": [
+            3.0,
+            14.6,
+            13.0,
+            16.0
+          ]
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "dewar_n",
+      "from": [
+        3.0,
+        -6.6,
+        3.0
+      ],
+      "to": [
+        13.0,
+        1.6,
+        4.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#body",
+          "uv": [
+            3.0,
+            6.4,
+            13.0,
+            14.6
+          ]
+        },
+        "east": {
+          "texture": "#body",
+          "uv": [
+            3.0,
+            6.4,
+            4.0,
+            14.6
+          ]
+        },
+        "south": {
+          "texture": "#body",
+          "uv": [
+            3.0,
+            6.4,
+            13.0,
+            14.6
+          ]
+        },
+        "west": {
+          "texture": "#body",
+          "uv": [
+            3.0,
+            6.4,
+            4.0,
+            14.6
+          ]
+        },
+        "up": {
+          "texture": "#body"
+        },
+        "down": {
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "dewar_s",
+      "from": [
+        3.0,
+        -6.6,
+        12.0
+      ],
+      "to": [
+        13.0,
+        1.6,
+        13.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#body",
+          "uv": [
+            3.0,
+            6.4,
+            13.0,
+            14.6
+          ]
+        },
+        "east": {
+          "texture": "#body",
+          "uv": [
+            12.0,
+            6.4,
+            13.0,
+            14.6
+          ]
+        },
+        "south": {
+          "texture": "#body",
+          "uv": [
+            3.0,
+            6.4,
+            13.0,
+            14.6
+          ]
+        },
+        "west": {
+          "texture": "#body",
+          "uv": [
+            12.0,
+            6.4,
+            13.0,
+            14.6
+          ]
+        },
+        "up": {
+          "texture": "#body"
+        },
+        "down": {
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "dewar_w",
+      "from": [
+        3.0,
+        -6.6,
+        4.0
+      ],
+      "to": [
+        4.0,
+        1.6,
+        12.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#body",
+          "uv": [
+            3.0,
+            6.4,
+            4.0,
+            14.6
+          ]
+        },
+        "east": {
+          "texture": "#body",
+          "uv": [
+            4.0,
+            6.4,
+            12.0,
+            14.6
+          ]
+        },
+        "south": {
+          "texture": "#body",
+          "uv": [
+            3.0,
+            6.4,
+            4.0,
+            14.6
+          ]
+        },
+        "west": {
+          "texture": "#body",
+          "uv": [
+            4.0,
+            6.4,
+            12.0,
+            14.6
+          ]
+        },
+        "up": {
+          "texture": "#body"
+        },
+        "down": {
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "dewar_e",
+      "from": [
+        12.0,
+        -6.6,
+        4.0
+      ],
+      "to": [
+        13.0,
+        1.6,
+        12.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#body",
+          "uv": [
+            12.0,
+            6.4,
+            13.0,
+            14.6
+          ]
+        },
+        "east": {
+          "texture": "#body",
+          "uv": [
+            4.0,
+            6.4,
+            12.0,
+            14.6
+          ]
+        },
+        "south": {
+          "texture": "#body",
+          "uv": [
+            12.0,
+            6.4,
+            13.0,
+            14.6
+          ]
+        },
+        "west": {
+          "texture": "#body",
+          "uv": [
+            4.0,
+            6.4,
+            12.0,
+            14.6
+          ]
+        },
+        "up": {
+          "texture": "#body"
+        },
+        "down": {
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "cryo_bath",
+      "from": [
+        4.0,
+        -6.6,
+        4.0
+      ],
+      "to": [
+        12.0,
+        0.6,
+        12.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#water",
+          "uv": [
+            4.0,
+            7.4,
+            12.0,
+            14.6
+          ]
+        },
+        "east": {
+          "texture": "#water",
+          "uv": [
+            4.0,
+            7.4,
+            12.0,
+            14.6
+          ]
+        },
+        "south": {
+          "texture": "#water",
+          "uv": [
+            4.0,
+            7.4,
+            12.0,
+            14.6
+          ]
+        },
+        "west": {
+          "texture": "#water",
+          "uv": [
+            4.0,
+            7.4,
+            12.0,
+            14.6
+          ]
+        },
+        "up": {
+          "texture": "#water"
+        },
+        "down": {
+          "texture": "#water"
+        }
+      }
+    },
+    {
+      "name": "trap_tube",
+      "from": [
+        5.5,
+        -6.0,
+        5.5
+      ],
+      "to": [
+        10.5,
+        5.6,
+        10.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#glass",
+          "uv": [
+            5.5,
+            2.4,
+            10.5,
+            14.0
+          ]
+        },
+        "east": {
+          "texture": "#glass",
+          "uv": [
+            5.5,
+            2.4,
+            10.5,
+            14.0
+          ]
+        },
+        "south": {
+          "texture": "#glass",
+          "uv": [
+            5.5,
+            2.4,
+            10.5,
+            14.0
+          ]
+        },
+        "west": {
+          "texture": "#glass",
+          "uv": [
+            5.5,
+            2.4,
+            10.5,
+            14.0
+          ]
+        },
+        "up": {
+          "texture": "#glass"
+        },
+        "down": {
+          "texture": "#glass"
+        }
+      }
+    },
+    {
+      "name": "trap_cap",
+      "from": [
+        5.2,
+        5.4,
+        5.2
+      ],
+      "to": [
+        10.8,
+        6.6,
+        10.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#frosted"
+        },
+        "east": {
+          "texture": "#frosted"
+        },
+        "south": {
+          "texture": "#frosted"
+        },
+        "west": {
+          "texture": "#frosted"
+        },
+        "up": {
+          "texture": "#frosted"
+        },
+        "down": {
+          "texture": "#frosted"
+        }
+      }
+    },
+    {
+      "name": "inner_dip",
+      "from": [
+        7.3,
+        -4.8,
+        7.3
+      ],
+      "to": [
+        8.7,
+        7.4,
+        8.7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#inner",
+          "uv": [
+            7.3,
+            0.6,
+            8.7,
+            12.8
+          ]
+        },
+        "east": {
+          "texture": "#inner",
+          "uv": [
+            7.3,
+            0.6,
+            8.7,
+            12.8
+          ]
+        },
+        "south": {
+          "texture": "#inner",
+          "uv": [
+            7.3,
+            0.6,
+            8.7,
+            12.8
+          ]
+        },
+        "west": {
+          "texture": "#inner",
+          "uv": [
+            7.3,
+            0.6,
+            8.7,
+            12.8
+          ]
+        },
+        "up": {
+          "texture": "#inner"
+        },
+        "down": {
+          "texture": "#inner"
+        }
+      }
+    },
+    {
+      "name": "port_left",
+      "from": [
+        3.4,
+        4.1,
+        7.4
+      ],
+      "to": [
+        5.5,
+        5.2,
+        8.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#inner"
+        },
+        "east": {
+          "texture": "#inner"
+        },
+        "south": {
+          "texture": "#inner"
+        },
+        "west": {
+          "texture": "#inner"
+        },
+        "up": {
+          "texture": "#inner"
+        },
+        "down": {
+          "texture": "#inner"
+        }
+      }
+    },
+    {
+      "name": "port_right",
+      "from": [
+        10.5,
+        4.1,
+        7.4
+      ],
+      "to": [
+        12.6,
+        5.2,
+        8.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#inner"
+        },
+        "east": {
+          "texture": "#inner"
+        },
+        "south": {
+          "texture": "#inner"
+        },
+        "west": {
+          "texture": "#inner"
+        },
+        "up": {
+          "texture": "#inner"
+        },
+        "down": {
+          "texture": "#inner"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "facing=north,has_items=false,on_bench=false": {
+      "model": "chemlab:block/reagent_rack_empty"
+    },
+    "facing=north,has_items=false,on_bench=true": {
+      "model": "chemlab:block/reagent_rack_empty_low"
+    },
+    "facing=north,has_items=true,on_bench=false": {
+      "model": "chemlab:block/reagent_rack_filled"
+    },
+    "facing=north,has_items=true,on_bench=true": {
+      "model": "chemlab:block/reagent_rack_filled_low"
+    },
+    "facing=east,has_items=false,on_bench=false": {
+      "model": "chemlab:block/reagent_rack_empty",
+      "y": 90
+    },
+    "facing=east,has_items=false,on_bench=true": {
+      "model": "chemlab:block/reagent_rack_empty_low",
+      "y": 90
+    },
+    "facing=east,has_items=true,on_bench=false": {
+      "model": "chemlab:block/reagent_rack_filled",
+      "y": 90
+    },
+    "facing=east,has_items=true,on_bench=true": {
+      "model": "chemlab:block/reagent_rack_filled_low",
+      "y": 90
+    },
+    "facing=south,has_items=false,on_bench=false": {
+      "model": "chemlab:block/reagent_rack_empty",
+      "y": 180
+    },
+    "facing=south,has_items=false,on_bench=true": {
+      "model": "chemlab:block/reagent_rack_empty_low",
+      "y": 180
+    },
+    "facing=south,has_items=true,on_bench=false": {
+      "model": "chemlab:block/reagent_rack_filled",
+      "y": 180
+    },
+    "facing=south,has_items=true,on_bench=true": {
+      "model": "chemlab:block/reagent_rack_filled_low",
+      "y": 180
+    },
+    "facing=west,has_items=false,on_bench=false": {
+      "model": "chemlab:block/reagent_rack_empty",
+      "y": 270
+    },
+    "facing=west,has_items=false,on_bench=true": {
+      "model": "chemlab:block/reagent_rack_empty_low",
+      "y": 270
+    },
+    "facing=west,has_items=true,on_bench=false": {
+      "model": "chemlab:block/reagent_rack_filled",
+      "y": 270
+    },
+    "facing=west,has_items=true,on_bench=true": {
+      "model": "chemlab:block/reagent_rack_filled_low",
+      "y": 270
+    }
+  }
+}

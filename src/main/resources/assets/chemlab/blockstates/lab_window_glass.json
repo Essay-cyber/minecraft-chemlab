@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "chemlab:block/lab_window_glass"
+    }
+  }
+}

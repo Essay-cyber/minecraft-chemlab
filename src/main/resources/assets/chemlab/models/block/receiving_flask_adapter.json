@@ -1,0 +1,614 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "glass": "chemlab:block/reaction_flask_glass",
+    "cork": "chemlab:block/cork_ring",
+    "inner": "chemlab:block/condenser_inner_glass",
+    "condenser": "chemlab:block/condenser_glass",
+    "frosted": "chemlab:block/frosted_glass",
+    "particle": "chemlab:block/reaction_flask_glass"
+  },
+  "elements": [
+    {
+      "name": "cork_n",
+      "from": [
+        4.8,
+        0.0,
+        4.8
+      ],
+      "to": [
+        11.2,
+        1.3,
+        5.9
+      ],
+      "faces": {
+        "north": {
+          "texture": "#cork"
+        },
+        "east": {
+          "texture": "#cork"
+        },
+        "south": {
+          "texture": "#cork"
+        },
+        "west": {
+          "texture": "#cork"
+        },
+        "up": {
+          "texture": "#cork"
+        },
+        "down": {
+          "texture": "#cork"
+        }
+      }
+    },
+    {
+      "name": "cork_s",
+      "from": [
+        4.8,
+        0.0,
+        10.1
+      ],
+      "to": [
+        11.2,
+        1.3,
+        11.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#cork"
+        },
+        "east": {
+          "texture": "#cork"
+        },
+        "south": {
+          "texture": "#cork"
+        },
+        "west": {
+          "texture": "#cork"
+        },
+        "up": {
+          "texture": "#cork"
+        },
+        "down": {
+          "texture": "#cork"
+        }
+      }
+    },
+    {
+      "name": "cork_w",
+      "from": [
+        4.8,
+        0.0,
+        5.9
+      ],
+      "to": [
+        5.9,
+        1.3,
+        10.1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#cork"
+        },
+        "east": {
+          "texture": "#cork"
+        },
+        "south": {
+          "texture": "#cork"
+        },
+        "west": {
+          "texture": "#cork"
+        },
+        "up": {
+          "texture": "#cork"
+        },
+        "down": {
+          "texture": "#cork"
+        }
+      }
+    },
+    {
+      "name": "cork_e",
+      "from": [
+        10.1,
+        0.0,
+        5.9
+      ],
+      "to": [
+        11.2,
+        1.3,
+        10.1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#cork"
+        },
+        "east": {
+          "texture": "#cork"
+        },
+        "south": {
+          "texture": "#cork"
+        },
+        "west": {
+          "texture": "#cork"
+        },
+        "up": {
+          "texture": "#cork"
+        },
+        "down": {
+          "texture": "#cork"
+        }
+      }
+    },
+    {
+      "name": "bulb_bot",
+      "from": [
+        4.85,
+        0.7,
+        4.85
+      ],
+      "to": [
+        11.15,
+        2.2,
+        11.15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#glass"
+        },
+        "east": {
+          "texture": "#glass"
+        },
+        "south": {
+          "texture": "#glass"
+        },
+        "west": {
+          "texture": "#glass"
+        },
+        "up": {
+          "texture": "#glass"
+        },
+        "down": {
+          "texture": "#glass"
+        }
+      }
+    },
+    {
+      "name": "bulb_mid",
+      "from": [
+        3.6,
+        2.2,
+        3.6
+      ],
+      "to": [
+        12.4,
+        7.6,
+        12.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#glass"
+        },
+        "east": {
+          "texture": "#glass"
+        },
+        "south": {
+          "texture": "#glass"
+        },
+        "west": {
+          "texture": "#glass"
+        },
+        "up": {
+          "texture": "#glass"
+        },
+        "down": {
+          "texture": "#glass"
+        }
+      }
+    },
+    {
+      "name": "bulb_top",
+      "from": [
+        4.8,
+        7.6,
+        4.8
+      ],
+      "to": [
+        11.2,
+        9.1,
+        11.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#glass"
+        },
+        "east": {
+          "texture": "#glass"
+        },
+        "south": {
+          "texture": "#glass"
+        },
+        "west": {
+          "texture": "#glass"
+        },
+        "up": {
+          "texture": "#glass"
+        },
+        "down": {
+          "texture": "#glass"
+        }
+      }
+    },
+    {
+      "name": "neck",
+      "from": [
+        6.4,
+        9.1,
+        6.4
+      ],
+      "to": [
+        9.6,
+        12.2,
+        9.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#glass"
+        },
+        "east": {
+          "texture": "#glass"
+        },
+        "south": {
+          "texture": "#glass"
+        },
+        "west": {
+          "texture": "#glass"
+        },
+        "up": {
+          "texture": "#glass"
+        },
+        "down": {
+          "texture": "#glass"
+        }
+      }
+    },
+    {
+      "name": "lip",
+      "from": [
+        6.0,
+        12.2,
+        6.0
+      ],
+      "to": [
+        10.0,
+        13.0,
+        10.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#frosted"
+        },
+        "east": {
+          "texture": "#frosted"
+        },
+        "south": {
+          "texture": "#frosted"
+        },
+        "west": {
+          "texture": "#frosted"
+        },
+        "up": {
+          "texture": "#frosted"
+        },
+        "down": {
+          "texture": "#frosted"
+        }
+      }
+    },
+    {
+      "name": "adp_joint",
+      "from": [
+        6.7,
+        11.8,
+        6.7
+      ],
+      "to": [
+        9.3,
+        13.4,
+        9.3
+      ],
+      "faces": {
+        "north": {
+          "texture": "#frosted"
+        },
+        "east": {
+          "texture": "#frosted"
+        },
+        "south": {
+          "texture": "#frosted"
+        },
+        "west": {
+          "texture": "#frosted"
+        },
+        "up": {
+          "texture": "#frosted"
+        },
+        "down": {
+          "texture": "#frosted"
+        }
+      }
+    },
+    {
+      "name": "adp_stem",
+      "from": [
+        7.0,
+        13.4,
+        7.0
+      ],
+      "to": [
+        9.0,
+        16.0,
+        9.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#inner"
+        },
+        "east": {
+          "texture": "#inner"
+        },
+        "south": {
+          "texture": "#inner"
+        },
+        "west": {
+          "texture": "#inner"
+        },
+        "up": {
+          "texture": "#inner"
+        },
+        "down": {
+          "texture": "#inner"
+        }
+      }
+    },
+    {
+      "name": "adp_bend1",
+      "from": [
+        7.1,
+        15.2,
+        5.4
+      ],
+      "to": [
+        8.9,
+        16.6,
+        7.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#inner",
+          "uv": [
+            7.1,
+            0.0,
+            8.9,
+            1.4
+          ]
+        },
+        "east": {
+          "texture": "#inner",
+          "uv": [
+            5.4,
+            0.0,
+            7.6,
+            1.4
+          ]
+        },
+        "south": {
+          "texture": "#inner",
+          "uv": [
+            7.1,
+            0.0,
+            8.9,
+            1.4
+          ]
+        },
+        "west": {
+          "texture": "#inner",
+          "uv": [
+            5.4,
+            0.0,
+            7.6,
+            1.4
+          ]
+        },
+        "up": {
+          "texture": "#inner"
+        },
+        "down": {
+          "texture": "#inner"
+        }
+      }
+    },
+    {
+      "name": "adp_bend2",
+      "from": [
+        7.2,
+        16.0,
+        3.8
+      ],
+      "to": [
+        8.8,
+        17.4,
+        5.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#condenser",
+          "uv": [
+            7.2,
+            0.0,
+            8.8,
+            1.4
+          ]
+        },
+        "east": {
+          "texture": "#condenser",
+          "uv": [
+            3.8,
+            0.0,
+            5.8,
+            1.4
+          ]
+        },
+        "south": {
+          "texture": "#condenser",
+          "uv": [
+            7.2,
+            0.0,
+            8.8,
+            1.4
+          ]
+        },
+        "west": {
+          "texture": "#condenser",
+          "uv": [
+            3.8,
+            0.0,
+            5.8,
+            1.4
+          ]
+        },
+        "up": {
+          "texture": "#condenser"
+        },
+        "down": {
+          "texture": "#condenser"
+        }
+      }
+    },
+    {
+      "name": "adp_cup",
+      "from": [
+        6.8,
+        16.5,
+        3.0
+      ],
+      "to": [
+        9.2,
+        18.0,
+        4.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#frosted",
+          "uv": [
+            6.8,
+            0.0,
+            9.2,
+            1.5
+          ]
+        },
+        "east": {
+          "texture": "#frosted",
+          "uv": [
+            3.0,
+            0.0,
+            4.4,
+            1.5
+          ]
+        },
+        "south": {
+          "texture": "#frosted",
+          "uv": [
+            6.8,
+            0.0,
+            9.2,
+            1.5
+          ]
+        },
+        "west": {
+          "texture": "#frosted",
+          "uv": [
+            3.0,
+            0.0,
+            4.4,
+            1.5
+          ]
+        },
+        "up": {
+          "texture": "#frosted"
+        },
+        "down": {
+          "texture": "#frosted"
+        }
+      }
+    },
+    {
+      "name": "adp_vac_neck",
+      "from": [
+        9.0,
+        14.0,
+        7.4
+      ],
+      "to": [
+        11.8,
+        15.1,
+        8.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#inner"
+        },
+        "east": {
+          "texture": "#inner"
+        },
+        "south": {
+          "texture": "#inner"
+        },
+        "west": {
+          "texture": "#inner"
+        },
+        "up": {
+          "texture": "#inner"
+        },
+        "down": {
+          "texture": "#inner"
+        }
+      }
+    },
+    {
+      "name": "adp_vac_tip",
+      "from": [
+        11.5,
+        13.8,
+        7.3
+      ],
+      "to": [
+        12.4,
+        15.3,
+        8.7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#frosted"
+        },
+        "east": {
+          "texture": "#frosted"
+        },
+        "south": {
+          "texture": "#frosted"
+        },
+        "west": {
+          "texture": "#frosted"
+        },
+        "up": {
+          "texture": "#frosted"
+        },
+        "down": {
+          "texture": "#frosted"
+        }
+      }
+    }
+  ]
+}

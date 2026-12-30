@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "chemlab:item/gas_cylinder_base",
+    "layer1": "chemlab:item/gas_cylinder_body",
+    "layer2": "chemlab:item/gas_cylinder_band"
+  }
+}

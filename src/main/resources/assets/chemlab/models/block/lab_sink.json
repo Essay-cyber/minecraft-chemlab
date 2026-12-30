@@ -1,0 +1,426 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "top": "chemlab:block/lab_epoxy_top",
+    "front": "chemlab:block/lab_sink_front",
+    "side": "chemlab:block/lab_cabinet_side",
+    "basin": "chemlab:block/stand_metal",
+    "water": "chemlab:block/vacuum_pump_water",
+    "faucet": "chemlab:block/faucet_chrome",
+    "knob": "chemlab:block/bottle_blue",
+    "particle": "chemlab:block/lab_epoxy_top"
+  },
+  "elements": [
+    {
+      "name": "plinth",
+      "from": [
+        0.5,
+        0.0,
+        1.4
+      ],
+      "to": [
+        15.5,
+        0.8,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#basin"
+        },
+        "east": {
+          "texture": "#basin"
+        },
+        "south": {
+          "texture": "#basin"
+        },
+        "west": {
+          "texture": "#basin"
+        },
+        "up": {
+          "texture": "#basin"
+        },
+        "down": {
+          "texture": "#basin"
+        }
+      }
+    },
+    {
+      "name": "cabinet_body",
+      "from": [
+        0.2,
+        0.8,
+        0.8
+      ],
+      "to": [
+        15.8,
+        5.2,
+        15.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#front"
+        },
+        "east": {
+          "texture": "#side"
+        },
+        "south": {
+          "texture": "#side"
+        },
+        "west": {
+          "texture": "#side"
+        },
+        "down": {
+          "texture": "#side"
+        }
+      }
+    },
+    {
+      "name": "rim_front",
+      "from": [
+        0.0,
+        5.2,
+        0.0
+      ],
+      "to": [
+        16.0,
+        8.0,
+        1.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#top"
+        },
+        "east": {
+          "texture": "#top"
+        },
+        "south": {
+          "texture": "#top"
+        },
+        "west": {
+          "texture": "#top"
+        },
+        "up": {
+          "texture": "#top"
+        },
+        "down": {
+          "texture": "#top"
+        }
+      }
+    },
+    {
+      "name": "rim_back",
+      "from": [
+        0.0,
+        5.2,
+        11.8
+      ],
+      "to": [
+        16.0,
+        8.0,
+        16.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#top"
+        },
+        "east": {
+          "texture": "#top"
+        },
+        "south": {
+          "texture": "#top"
+        },
+        "west": {
+          "texture": "#top"
+        },
+        "up": {
+          "texture": "#top"
+        },
+        "down": {
+          "texture": "#top"
+        }
+      }
+    },
+    {
+      "name": "rim_left",
+      "from": [
+        0.0,
+        5.2,
+        1.8
+      ],
+      "to": [
+        2.2,
+        8.0,
+        11.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#top"
+        },
+        "east": {
+          "texture": "#top"
+        },
+        "south": {
+          "texture": "#top"
+        },
+        "west": {
+          "texture": "#top"
+        },
+        "up": {
+          "texture": "#top"
+        },
+        "down": {
+          "texture": "#top"
+        }
+      }
+    },
+    {
+      "name": "rim_right",
+      "from": [
+        13.8,
+        5.2,
+        1.8
+      ],
+      "to": [
+        16.0,
+        8.0,
+        11.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#top"
+        },
+        "east": {
+          "texture": "#top"
+        },
+        "south": {
+          "texture": "#top"
+        },
+        "west": {
+          "texture": "#top"
+        },
+        "up": {
+          "texture": "#top"
+        },
+        "down": {
+          "texture": "#top"
+        }
+      }
+    },
+    {
+      "name": "basin_floor",
+      "from": [
+        2.2,
+        5.0,
+        1.8
+      ],
+      "to": [
+        13.8,
+        5.8,
+        11.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#basin"
+        },
+        "east": {
+          "texture": "#basin"
+        },
+        "south": {
+          "texture": "#basin"
+        },
+        "west": {
+          "texture": "#basin"
+        },
+        "up": {
+          "texture": "#basin"
+        },
+        "down": {
+          "texture": "#basin"
+        }
+      }
+    },
+    {
+      "name": "basin_water",
+      "from": [
+        2.2,
+        5.8,
+        1.8
+      ],
+      "to": [
+        13.8,
+        6.4,
+        11.8
+      ],
+      "faces": {
+        "up": {
+          "texture": "#water"
+        }
+      }
+    },
+    {
+      "name": "faucet_base",
+      "from": [
+        7.1,
+        8.0,
+        12.8
+      ],
+      "to": [
+        8.9,
+        8.8,
+        14.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#faucet"
+        },
+        "east": {
+          "texture": "#faucet"
+        },
+        "south": {
+          "texture": "#faucet"
+        },
+        "west": {
+          "texture": "#faucet"
+        },
+        "up": {
+          "texture": "#faucet"
+        },
+        "down": {
+          "texture": "#faucet"
+        }
+      }
+    },
+    {
+      "name": "faucet_stem",
+      "from": [
+        7.5,
+        8.8,
+        13.2
+      ],
+      "to": [
+        8.5,
+        13.8,
+        14.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#faucet"
+        },
+        "east": {
+          "texture": "#faucet"
+        },
+        "south": {
+          "texture": "#faucet"
+        },
+        "west": {
+          "texture": "#faucet"
+        },
+        "up": {
+          "texture": "#faucet"
+        },
+        "down": {
+          "texture": "#faucet"
+        }
+      }
+    },
+    {
+      "name": "faucet_arch",
+      "from": [
+        7.5,
+        13.0,
+        9.2
+      ],
+      "to": [
+        8.5,
+        14.0,
+        14.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#faucet"
+        },
+        "east": {
+          "texture": "#faucet"
+        },
+        "south": {
+          "texture": "#faucet"
+        },
+        "west": {
+          "texture": "#faucet"
+        },
+        "up": {
+          "texture": "#faucet"
+        },
+        "down": {
+          "texture": "#faucet"
+        }
+      }
+    },
+    {
+      "name": "faucet_nozzle",
+      "from": [
+        7.5,
+        11.4,
+        9.2
+      ],
+      "to": [
+        8.5,
+        13.0,
+        10.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#faucet"
+        },
+        "east": {
+          "texture": "#faucet"
+        },
+        "south": {
+          "texture": "#faucet"
+        },
+        "west": {
+          "texture": "#faucet"
+        },
+        "up": {
+          "texture": "#faucet"
+        },
+        "down": {
+          "texture": "#faucet"
+        }
+      }
+    },
+    {
+      "name": "valve_knob",
+      "from": [
+        9.6,
+        8.0,
+        13.2
+      ],
+      "to": [
+        11.0,
+        9.2,
+        14.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#knob"
+        },
+        "east": {
+          "texture": "#knob"
+        },
+        "south": {
+          "texture": "#knob"
+        },
+        "west": {
+          "texture": "#knob"
+        },
+        "up": {
+          "texture": "#knob"
+        },
+        "down": {
+          "texture": "#knob"
+        }
+      }
+    }
+  ]
+}

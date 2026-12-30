@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "chemlab:block/large_fume_hood_base"
+    },
+    "facing=east": {
+      "model": "chemlab:block/large_fume_hood_base",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "chemlab:block/large_fume_hood_base",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "chemlab:block/large_fume_hood_base",
+      "y": 270
+    }
+  }
+}

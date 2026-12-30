@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "facing=north,on_bench=false": {
+      "model": "chemlab:block/analytical_balance",
+      "y": 0
+    },
+    "facing=east,on_bench=false": {
+      "model": "chemlab:block/analytical_balance",
+      "y": 90
+    },
+    "facing=south,on_bench=false": {
+      "model": "chemlab:block/analytical_balance",
+      "y": 180
+    },
+    "facing=west,on_bench=false": {
+      "model": "chemlab:block/analytical_balance",
+      "y": 270
+    },
+    "facing=north,on_bench=true": {
+      "model": "chemlab:block/analytical_balance_low",
+      "y": 0
+    },
+    "facing=east,on_bench=true": {
+      "model": "chemlab:block/analytical_balance_low",
+      "y": 90
+    },
+    "facing=south,on_bench=true": {
+      "model": "chemlab:block/analytical_balance_low",
+      "y": 180
+    },
+    "facing=west,on_bench=true": {
+      "model": "chemlab:block/analytical_balance_low",
+      "y": 270
+    }
+  }
+}

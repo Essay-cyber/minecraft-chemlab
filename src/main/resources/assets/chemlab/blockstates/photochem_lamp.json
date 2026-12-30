@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "chemlab:block/photochem_lamp"
+    }
+  }
+}

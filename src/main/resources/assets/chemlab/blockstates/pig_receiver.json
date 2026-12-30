@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,on_bench=false": {
+      "model": "chemlab:block/pig_receiver"
+    },
+    "facing=north,on_bench=true": {
+      "model": "chemlab:block/pig_receiver_low"
+    },
+    "facing=east,on_bench=false": {
+      "model": "chemlab:block/pig_receiver",
+      "y": 90
+    },
+    "facing=east,on_bench=true": {
+      "model": "chemlab:block/pig_receiver_low",
+      "y": 90
+    },
+    "facing=south,on_bench=false": {
+      "model": "chemlab:block/pig_receiver",
+      "y": 180
+    },
+    "facing=south,on_bench=true": {
+      "model": "chemlab:block/pig_receiver_low",
+      "y": 180
+    },
+    "facing=west,on_bench=false": {
+      "model": "chemlab:block/pig_receiver",
+      "y": 270
+    },
+    "facing=west,on_bench=true": {
+      "model": "chemlab:block/pig_receiver_low",
+      "y": 270
+    }
+  }
+}

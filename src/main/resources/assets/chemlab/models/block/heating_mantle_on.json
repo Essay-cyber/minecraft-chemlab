@@ -1,0 +1,7 @@
+{
+  "parent": "chemlab:block/heating_mantle_off",
+  "textures": {
+    "front": "chemlab:block/heating_mantle_front_on",
+    "coil": "chemlab:block/heating_mantle_coil_on"
+  }
+}

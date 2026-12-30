@@ -1,0 +1,148 @@
+{
+  "ambientocclusion": false,
+  "render_type": "cutout",
+  "textures": {
+    "particle": "chemlab:block/app_navy",
+    "navy": "chemlab:block/app_navy",
+    "dark": "chemlab:block/app_navy_dark",
+    "metal": "chemlab:block/app_metal",
+    "mdark": "chemlab:block/app_metal_dark",
+    "white": "chemlab:block/app_white",
+    "screen": "chemlab:block/app_screen",
+    "green": "chemlab:block/app_screen_green"
+  },
+  "elements": [
+    {
+      "from": [0.8, -8.0, 1.5],
+      "to": [15.2, -7.0, 14.5],
+      "faces": {
+        "north": {"texture": "#mdark"},
+        "south": {"texture": "#mdark"},
+        "east": {"texture": "#mdark"},
+        "west": {"texture": "#mdark"},
+        "up": {"texture": "#mdark"},
+        "down": {"texture": "#mdark"}
+      }
+    },
+    {
+      "from": [10.6, -7.0, 4.0],
+      "to": [14.8, 2.6, 13.8],
+      "faces": {
+        "north": {"texture": "#navy"},
+        "south": {"texture": "#navy"},
+        "east": {"texture": "#navy"},
+        "west": {"texture": "#navy"},
+        "up": {"texture": "#white"},
+        "down": {"texture": "#dark"}
+      }
+    },
+    {
+      "from": [11.2, -0.4, 3.8],
+      "to": [14.2, 1.6, 4.0],
+      "faces": {
+        "north": {"texture": "#dark"},
+        "south": {"texture": "#dark"},
+        "east": {"texture": "#dark"},
+        "west": {"texture": "#dark"},
+        "up": {"texture": "#dark"},
+        "down": {"texture": "#dark"}
+      }
+    },
+    {
+      "from": [11.5, 0.2, 3.6],
+      "to": [12.3, 1.0, 3.8],
+      "faces": {
+        "north": {"texture": "#green"},
+        "south": {"texture": "#green"},
+        "east": {"texture": "#green"},
+        "west": {"texture": "#green"},
+        "up": {"texture": "#green"},
+        "down": {"texture": "#green"}
+      }
+    },
+    {
+      "from": [12.9, 0.2, 3.6],
+      "to": [13.9, 1.0, 3.8],
+      "faces": {
+        "north": {"texture": "#screen"},
+        "south": {"texture": "#screen"},
+        "east": {"texture": "#screen"},
+        "west": {"texture": "#screen"},
+        "up": {"texture": "#screen"},
+        "down": {"texture": "#screen"}
+      }
+    },
+    {
+      "from": [3.2, -7.0, 8.8],
+      "to": [8.0, -6.3, 13.0],
+      "faces": {
+        "north": {"texture": "#metal"},
+        "south": {"texture": "#metal"},
+        "east": {"texture": "#metal"},
+        "west": {"texture": "#metal"},
+        "up": {"texture": "#metal"},
+        "down": {"texture": "#metal"}
+      }
+    },
+    {
+      "from": [4.9, -6.3, 10.6],
+      "to": [6.3, -1.8, 12.2],
+      "faces": {
+        "north": {"texture": "#metal"},
+        "south": {"texture": "#metal"},
+        "east": {"texture": "#metal"},
+        "west": {"texture": "#metal"},
+        "up": {"texture": "#metal"},
+        "down": {"texture": "#metal"}
+      }
+    },
+    {
+      "from": [1.0, -2.8, 9.1],
+      "to": [10.0, 5.0, 10.5],
+      "faces": {
+        "north": {"texture": "#dark"},
+        "south": {"texture": "#navy"},
+        "east": {"texture": "#dark"},
+        "west": {"texture": "#dark"},
+        "up": {"texture": "#dark"},
+        "down": {"texture": "#dark"}
+      }
+    },
+    {
+      "from": [1.6, -2.1, 8.9],
+      "to": [9.4, 4.3, 9.1],
+      "faces": {
+        "north": {"texture": "#screen"},
+        "south": {"texture": "#dark"},
+        "east": {"texture": "#dark"},
+        "west": {"texture": "#dark"},
+        "up": {"texture": "#dark"},
+        "down": {"texture": "#dark"}
+      }
+    },
+    {
+      "from": [1.6, -7.0, 2.2],
+      "to": [8.4, -6.2, 5.6],
+      "faces": {
+        "north": {"texture": "#white"},
+        "south": {"texture": "#white"},
+        "east": {"texture": "#white"},
+        "west": {"texture": "#white"},
+        "up": {"texture": "#metal"},
+        "down": {"texture": "#dark"}
+      }
+    },
+    {
+      "from": [9.0, -7.0, 2.8],
+      "to": [10.1, -6.3, 4.8],
+      "faces": {
+        "north": {"texture": "#navy"},
+        "south": {"texture": "#navy"},
+        "east": {"texture": "#navy"},
+        "west": {"texture": "#navy"},
+        "up": {"texture": "#navy"},
+        "down": {"texture": "#navy"}
+      }
+    }
+  ]
+}

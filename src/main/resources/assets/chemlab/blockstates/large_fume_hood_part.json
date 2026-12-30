@@ -1,0 +1,214 @@
+{
+  "variants": {
+    "facing=north,lit=false,role=base": {
+      "model": "chemlab:block/large_fume_hood_base"
+    },
+    "facing=north,lit=false,role=wall_left": {
+      "model": "chemlab:block/large_fume_hood_wall"
+    },
+    "facing=north,lit=false,role=wall_right": {
+      "model": "chemlab:block/large_fume_hood_wall"
+    },
+    "facing=north,lit=false,role=wall_left_back": {
+      "model": "chemlab:block/large_fume_hood_wall"
+    },
+    "facing=north,lit=false,role=wall_right_back": {
+      "model": "chemlab:block/large_fume_hood_wall"
+    },
+    "facing=north,lit=false,role=hood_top": {
+      "model": "chemlab:block/large_fume_hood_top"
+    },
+    "facing=north,lit=false,role=exhaust_port": {
+      "model": "chemlab:block/large_fume_hood_port"
+    },
+    "facing=north,lit=true,role=base": {
+      "model": "chemlab:block/large_fume_hood_base"
+    },
+    "facing=north,lit=true,role=wall_left": {
+      "model": "chemlab:block/large_fume_hood_wall"
+    },
+    "facing=north,lit=true,role=wall_right": {
+      "model": "chemlab:block/large_fume_hood_wall"
+    },
+    "facing=north,lit=true,role=wall_left_back": {
+      "model": "chemlab:block/large_fume_hood_wall"
+    },
+    "facing=north,lit=true,role=wall_right_back": {
+      "model": "chemlab:block/large_fume_hood_wall"
+    },
+    "facing=north,lit=true,role=hood_top": {
+      "model": "chemlab:block/large_fume_hood_top"
+    },
+    "facing=north,lit=true,role=exhaust_port": {
+      "model": "chemlab:block/large_fume_hood_port"
+    },
+    "facing=east,lit=false,role=base": {
+      "model": "chemlab:block/large_fume_hood_base",
+      "y": 90
+    },
+    "facing=east,lit=false,role=wall_left": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 90
+    },
+    "facing=east,lit=false,role=wall_right": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 90
+    },
+    "facing=east,lit=false,role=wall_left_back": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 90
+    },
+    "facing=east,lit=false,role=wall_right_back": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 90
+    },
+    "facing=east,lit=false,role=hood_top": {
+      "model": "chemlab:block/large_fume_hood_top",
+      "y": 90
+    },
+    "facing=east,lit=false,role=exhaust_port": {
+      "model": "chemlab:block/large_fume_hood_port",
+      "y": 90
+    },
+    "facing=east,lit=true,role=base": {
+      "model": "chemlab:block/large_fume_hood_base",
+      "y": 90
+    },
+    "facing=east,lit=true,role=wall_left": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 90
+    },
+    "facing=east,lit=true,role=wall_right": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 90
+    },
+    "facing=east,lit=true,role=wall_left_back": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 90
+    },
+    "facing=east,lit=true,role=wall_right_back": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 90
+    },
+    "facing=east,lit=true,role=hood_top": {
+      "model": "chemlab:block/large_fume_hood_top",
+      "y": 90
+    },
+    "facing=east,lit=true,role=exhaust_port": {
+      "model": "chemlab:block/large_fume_hood_port",
+      "y": 90
+    },
+    "facing=south,lit=false,role=base": {
+      "model": "chemlab:block/large_fume_hood_base",
+      "y": 180
+    },
+    "facing=south,lit=false,role=wall_left": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 180
+    },
+    "facing=south,lit=false,role=wall_right": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 180
+    },
+    "facing=south,lit=false,role=wall_left_back": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 180
+    },
+    "facing=south,lit=false,role=wall_right_back": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 180
+    },
+    "facing=south,lit=false,role=hood_top": {
+      "model": "chemlab:block/large_fume_hood_top",
+      "y": 180
+    },
+    "facing=south,lit=false,role=exhaust_port": {
+      "model": "chemlab:block/large_fume_hood_port",
+      "y": 180
+    },
+    "facing=south,lit=true,role=base": {
+      "model": "chemlab:block/large_fume_hood_base",
+      "y": 180
+    },
+    "facing=south,lit=true,role=wall_left": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 180
+    },
+    "facing=south,lit=true,role=wall_right": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 180
+    },
+    "facing=south,lit=true,role=wall_left_back": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 180
+    },
+    "facing=south,lit=true,role=wall_right_back": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 180
+    },
+    "facing=south,lit=true,role=hood_top": {
+      "model": "chemlab:block/large_fume_hood_top",
+      "y": 180
+    },
+    "facing=south,lit=true,role=exhaust_port": {
+      "model": "chemlab:block/large_fume_hood_port",
+      "y": 180
+    },
+    "facing=west,lit=false,role=base": {
+      "model": "chemlab:block/large_fume_hood_base",
+      "y": 270
+    },
+    "facing=west,lit=false,role=wall_left": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 270
+    },
+    "facing=west,lit=false,role=wall_right": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 270
+    },
+    "facing=west,lit=false,role=wall_left_back": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 270
+    },
+    "facing=west,lit=false,role=wall_right_back": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 270
+    },
+    "facing=west,lit=false,role=hood_top": {
+      "model": "chemlab:block/large_fume_hood_top",
+      "y": 270
+    },
+    "facing=west,lit=false,role=exhaust_port": {
+      "model": "chemlab:block/large_fume_hood_port",
+      "y": 270
+    },
+    "facing=west,lit=true,role=base": {
+      "model": "chemlab:block/large_fume_hood_base",
+      "y": 270
+    },
+    "facing=west,lit=true,role=wall_left": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 270
+    },
+    "facing=west,lit=true,role=wall_right": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 270
+    },
+    "facing=west,lit=true,role=wall_left_back": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 270
+    },
+    "facing=west,lit=true,role=wall_right_back": {
+      "model": "chemlab:block/large_fume_hood_wall",
+      "y": 270
+    },
+    "facing=west,lit=true,role=hood_top": {
+      "model": "chemlab:block/large_fume_hood_top",
+      "y": 270
+    },
+    "facing=west,lit=true,role=exhaust_port": {
+      "model": "chemlab:block/large_fume_hood_port",
+      "y": 270
+    }
+  }
+}

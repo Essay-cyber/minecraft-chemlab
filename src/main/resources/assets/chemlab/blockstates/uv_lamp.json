@@ -1,0 +1,100 @@
+{
+  "variants": {
+    "facing=north,mode=0,on_bench=false": {
+      "model": "chemlab:block/uv_lamp",
+      "y": 0
+    },
+    "facing=north,mode=1,on_bench=false": {
+      "model": "chemlab:block/uv_lamp",
+      "y": 0
+    },
+    "facing=north,mode=2,on_bench=false": {
+      "model": "chemlab:block/uv_lamp",
+      "y": 0
+    },
+    "facing=east,mode=0,on_bench=false": {
+      "model": "chemlab:block/uv_lamp",
+      "y": 90
+    },
+    "facing=east,mode=1,on_bench=false": {
+      "model": "chemlab:block/uv_lamp",
+      "y": 90
+    },
+    "facing=east,mode=2,on_bench=false": {
+      "model": "chemlab:block/uv_lamp",
+      "y": 90
+    },
+    "facing=south,mode=0,on_bench=false": {
+      "model": "chemlab:block/uv_lamp",
+      "y": 180
+    },
+    "facing=south,mode=1,on_bench=false": {
+      "model": "chemlab:block/uv_lamp",
+      "y": 180
+    },
+    "facing=south,mode=2,on_bench=false": {
+      "model": "chemlab:block/uv_lamp",
+      "y": 180
+    },
+    "facing=west,mode=0,on_bench=false": {
+      "model": "chemlab:block/uv_lamp",
+      "y": 270
+    },
+    "facing=west,mode=1,on_bench=false": {
+      "model": "chemlab:block/uv_lamp",
+      "y": 270
+    },
+    "facing=west,mode=2,on_bench=false": {
+      "model": "chemlab:block/uv_lamp",
+      "y": 270
+    },
+    "facing=north,mode=0,on_bench=true": {
+      "model": "chemlab:block/uv_lamp_low",
+      "y": 0
+    },
+    "facing=north,mode=1,on_bench=true": {
+      "model": "chemlab:block/uv_lamp_low",
+      "y": 0
+    },
+    "facing=north,mode=2,on_bench=true": {
+      "model": "chemlab:block/uv_lamp_low",
+      "y": 0
+    },
+    "facing=east,mode=0,on_bench=true": {
+      "model": "chemlab:block/uv_lamp_low",
+      "y": 90
+    },
+    "facing=east,mode=1,on_bench=true": {
+      "model": "chemlab:block/uv_lamp_low",
+      "y": 90
+    },
+    "facing=east,mode=2,on_bench=true": {
+      "model": "chemlab:block/uv_lamp_low",
+      "y": 90
+    },
+    "facing=south,mode=0,on_bench=true": {
+      "model": "chemlab:block/uv_lamp_low",
+      "y": 180
+    },
+    "facing=south,mode=1,on_bench=true": {
+      "model": "chemlab:block/uv_lamp_low",
+      "y": 180
+    },
+    "facing=south,mode=2,on_bench=true": {
+      "model": "chemlab:block/uv_lamp_low",
+      "y": 180
+    },
+    "facing=west,mode=0,on_bench=true": {
+      "model": "chemlab:block/uv_lamp_low",
+      "y": 270
+    },
+    "facing=west,mode=1,on_bench=true": {
+      "model": "chemlab:block/uv_lamp_low",
+      "y": 270
+    },
+    "facing=west,mode=2,on_bench=true": {
+      "model": "chemlab:block/uv_lamp_low",
+      "y": 270
+    }
+  }
+}

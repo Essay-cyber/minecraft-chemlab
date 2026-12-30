@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "facing=north,on_bench=false": {
+      "model": "chemlab:block/gc_ms_analyzer",
+      "y": 0
+    },
+    "facing=east,on_bench=false": {
+      "model": "chemlab:block/gc_ms_analyzer",
+      "y": 90
+    },
+    "facing=south,on_bench=false": {
+      "model": "chemlab:block/gc_ms_analyzer",
+      "y": 180
+    },
+    "facing=west,on_bench=false": {
+      "model": "chemlab:block/gc_ms_analyzer",
+      "y": 270
+    },
+    "facing=north,on_bench=true": {
+      "model": "chemlab:block/gc_ms_analyzer_low",
+      "y": 0
+    },
+    "facing=east,on_bench=true": {
+      "model": "chemlab:block/gc_ms_analyzer_low",
+      "y": 90
+    },
+    "facing=south,on_bench=true": {
+      "model": "chemlab:block/gc_ms_analyzer_low",
+      "y": 180
+    },
+    "facing=west,on_bench=true": {
+      "model": "chemlab:block/gc_ms_analyzer_low",
+      "y": 270
+    }
+  }
+}

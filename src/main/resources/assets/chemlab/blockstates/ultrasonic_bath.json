@@ -1,0 +1,68 @@
+{
+  "variants": {
+    "active=false,facing=north,on_bench=false": {
+      "model": "chemlab:block/ultrasonic_bath",
+      "y": 0
+    },
+    "active=true,facing=north,on_bench=false": {
+      "model": "chemlab:block/ultrasonic_bath",
+      "y": 0
+    },
+    "active=false,facing=east,on_bench=false": {
+      "model": "chemlab:block/ultrasonic_bath",
+      "y": 90
+    },
+    "active=true,facing=east,on_bench=false": {
+      "model": "chemlab:block/ultrasonic_bath",
+      "y": 90
+    },
+    "active=false,facing=south,on_bench=false": {
+      "model": "chemlab:block/ultrasonic_bath",
+      "y": 180
+    },
+    "active=true,facing=south,on_bench=false": {
+      "model": "chemlab:block/ultrasonic_bath",
+      "y": 180
+    },
+    "active=false,facing=west,on_bench=false": {
+      "model": "chemlab:block/ultrasonic_bath",
+      "y": 270
+    },
+    "active=true,facing=west,on_bench=false": {
+      "model": "chemlab:block/ultrasonic_bath",
+      "y": 270
+    },
+    "active=false,facing=north,on_bench=true": {
+      "model": "chemlab:block/ultrasonic_bath_low",
+      "y": 0
+    },
+    "active=true,facing=north,on_bench=true": {
+      "model": "chemlab:block/ultrasonic_bath_low",
+      "y": 0
+    },
+    "active=false,facing=east,on_bench=true": {
+      "model": "chemlab:block/ultrasonic_bath_low",
+      "y": 90
+    },
+    "active=true,facing=east,on_bench=true": {
+      "model": "chemlab:block/ultrasonic_bath_low",
+      "y": 90
+    },
+    "active=false,facing=south,on_bench=true": {
+      "model": "chemlab:block/ultrasonic_bath_low",
+      "y": 180
+    },
+    "active=true,facing=south,on_bench=true": {
+      "model": "chemlab:block/ultrasonic_bath_low",
+      "y": 180
+    },
+    "active=false,facing=west,on_bench=true": {
+      "model": "chemlab:block/ultrasonic_bath_low",
+      "y": 270
+    },
+    "active=true,facing=west,on_bench=true": {
+      "model": "chemlab:block/ultrasonic_bath_low",
+      "y": 270
+    }
+  }
+}

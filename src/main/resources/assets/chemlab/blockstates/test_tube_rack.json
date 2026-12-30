@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "chemlab:block/test_tube_rack"
+    }
+  }
+}

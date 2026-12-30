@@ -1,0 +1,847 @@
+{
+  "ambientocclusion": false,
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "glass": "chemlab:block/reaction_flask_glass",
+    "cork": "chemlab:block/cork_ring",
+    "particle": "chemlab:block/reaction_flask_glass",
+    "condenser": "chemlab:block/condenser_glass",
+    "inner": "chemlab:block/condenser_inner_glass",
+    "frosted": "chemlab:block/frosted_glass",
+    "thermo": "chemlab:block/thermometer_red"
+  },
+  "elements": [
+    {
+      "name": "cork_north",
+      "from": [
+        4.5,
+        -8.0,
+        4.5
+      ],
+      "to": [
+        11.5,
+        -6.5,
+        5.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#cork",
+          "uv": [
+            4.5,
+            14.5,
+            11.5,
+            16.0
+          ]
+        },
+        "east": {
+          "texture": "#cork",
+          "uv": [
+            4.5,
+            14.5,
+            5.8,
+            16.0
+          ]
+        },
+        "south": {
+          "texture": "#cork",
+          "uv": [
+            4.5,
+            14.5,
+            11.5,
+            16.0
+          ]
+        },
+        "west": {
+          "texture": "#cork",
+          "uv": [
+            4.5,
+            14.5,
+            5.8,
+            16.0
+          ]
+        },
+        "up": {
+          "texture": "#cork"
+        },
+        "down": {
+          "texture": "#cork"
+        }
+      }
+    },
+    {
+      "name": "cork_south",
+      "from": [
+        4.5,
+        -8.0,
+        10.2
+      ],
+      "to": [
+        11.5,
+        -6.5,
+        11.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#cork",
+          "uv": [
+            4.5,
+            14.5,
+            11.5,
+            16.0
+          ]
+        },
+        "east": {
+          "texture": "#cork",
+          "uv": [
+            10.2,
+            14.5,
+            11.5,
+            16.0
+          ]
+        },
+        "south": {
+          "texture": "#cork",
+          "uv": [
+            4.5,
+            14.5,
+            11.5,
+            16.0
+          ]
+        },
+        "west": {
+          "texture": "#cork",
+          "uv": [
+            10.2,
+            14.5,
+            11.5,
+            16.0
+          ]
+        },
+        "up": {
+          "texture": "#cork"
+        },
+        "down": {
+          "texture": "#cork"
+        }
+      }
+    },
+    {
+      "name": "cork_west",
+      "from": [
+        4.5,
+        -8.0,
+        5.8
+      ],
+      "to": [
+        5.8,
+        -6.5,
+        10.2
+      ],
+      "faces": {
+        "east": {
+          "texture": "#cork",
+          "uv": [
+            5.8,
+            14.5,
+            10.2,
+            16.0
+          ]
+        },
+        "west": {
+          "texture": "#cork",
+          "uv": [
+            5.8,
+            14.5,
+            10.2,
+            16.0
+          ]
+        },
+        "up": {
+          "texture": "#cork"
+        },
+        "down": {
+          "texture": "#cork"
+        }
+      }
+    },
+    {
+      "name": "cork_east",
+      "from": [
+        10.2,
+        -8.0,
+        5.8
+      ],
+      "to": [
+        11.5,
+        -6.5,
+        10.2
+      ],
+      "faces": {
+        "east": {
+          "texture": "#cork",
+          "uv": [
+            5.8,
+            14.5,
+            10.2,
+            16.0
+          ]
+        },
+        "west": {
+          "texture": "#cork",
+          "uv": [
+            5.8,
+            14.5,
+            10.2,
+            16.0
+          ]
+        },
+        "up": {
+          "texture": "#cork"
+        },
+        "down": {
+          "texture": "#cork"
+        }
+      }
+    },
+    {
+      "name": "bulb_bottom",
+      "from": [
+        4.55,
+        -7.2,
+        4.55
+      ],
+      "to": [
+        11.45,
+        -5.5,
+        11.45
+      ],
+      "faces": {
+        "north": {
+          "texture": "#glass",
+          "uv": [
+            4.5,
+            13.5,
+            11.5,
+            15.2
+          ]
+        },
+        "east": {
+          "texture": "#glass",
+          "uv": [
+            4.5,
+            13.5,
+            11.5,
+            15.2
+          ]
+        },
+        "south": {
+          "texture": "#glass",
+          "uv": [
+            4.5,
+            13.5,
+            11.5,
+            15.2
+          ]
+        },
+        "west": {
+          "texture": "#glass",
+          "uv": [
+            4.5,
+            13.5,
+            11.5,
+            15.2
+          ]
+        },
+        "down": {
+          "texture": "#glass"
+        }
+      }
+    },
+    {
+      "name": "bulb_belly",
+      "from": [
+        3.2,
+        -5.5,
+        3.2
+      ],
+      "to": [
+        12.8,
+        0.2,
+        12.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#glass",
+          "uv": [
+            3.2,
+            7.8,
+            12.8,
+            13.5
+          ]
+        },
+        "east": {
+          "texture": "#glass",
+          "uv": [
+            3.2,
+            7.8,
+            12.8,
+            13.5
+          ]
+        },
+        "south": {
+          "texture": "#glass",
+          "uv": [
+            3.2,
+            7.8,
+            12.8,
+            13.5
+          ]
+        },
+        "west": {
+          "texture": "#glass",
+          "uv": [
+            3.2,
+            7.8,
+            12.8,
+            13.5
+          ]
+        },
+        "up": {
+          "texture": "#glass"
+        },
+        "down": {
+          "texture": "#glass"
+        }
+      }
+    },
+    {
+      "name": "bulb_shoulder",
+      "from": [
+        4.55,
+        0.2,
+        4.55
+      ],
+      "to": [
+        11.45,
+        1.8,
+        11.45
+      ],
+      "faces": {
+        "north": {
+          "texture": "#glass"
+        },
+        "east": {
+          "texture": "#glass"
+        },
+        "south": {
+          "texture": "#glass"
+        },
+        "west": {
+          "texture": "#glass"
+        },
+        "up": {
+          "texture": "#glass"
+        }
+      }
+    },
+    {
+      "name": "neck",
+      "from": [
+        6.2,
+        1.8,
+        6.2
+      ],
+      "to": [
+        9.8,
+        5.8,
+        9.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#glass"
+        },
+        "east": {
+          "texture": "#glass"
+        },
+        "south": {
+          "texture": "#glass"
+        },
+        "west": {
+          "texture": "#glass"
+        }
+      }
+    },
+    {
+      "name": "lip",
+      "from": [
+        5.7,
+        5.8,
+        5.7
+      ],
+      "to": [
+        10.3,
+        6.8,
+        10.3
+      ],
+      "faces": {
+        "north": {
+          "texture": "#glass"
+        },
+        "east": {
+          "texture": "#glass"
+        },
+        "south": {
+          "texture": "#glass"
+        },
+        "west": {
+          "texture": "#glass"
+        },
+        "up": {
+          "texture": "#glass"
+        },
+        "down": {
+          "texture": "#glass"
+        }
+      }
+    },
+    {
+      "name": "std_joint_inner",
+      "from": [
+        6.45,
+        4.2,
+        6.45
+      ],
+      "to": [
+        9.55,
+        7.0,
+        9.55
+      ],
+      "faces": {
+        "north": {
+          "texture": "#frosted"
+        },
+        "east": {
+          "texture": "#frosted"
+        },
+        "south": {
+          "texture": "#frosted"
+        },
+        "west": {
+          "texture": "#frosted"
+        },
+        "up": {
+          "texture": "#frosted"
+        },
+        "down": {
+          "texture": "#frosted"
+        }
+      }
+    },
+    {
+      "name": "std_joint_collar",
+      "from": [
+        5.95,
+        6.65,
+        5.95
+      ],
+      "to": [
+        10.05,
+        7.65,
+        10.05
+      ],
+      "faces": {
+        "north": {
+          "texture": "#frosted"
+        },
+        "east": {
+          "texture": "#frosted"
+        },
+        "south": {
+          "texture": "#frosted"
+        },
+        "west": {
+          "texture": "#frosted"
+        },
+        "up": {
+          "texture": "#frosted"
+        },
+        "down": {
+          "texture": "#frosted"
+        }
+      }
+    },
+    {
+      "name": "ch_main_trunk",
+      "from": [
+        6.8,
+        7.45,
+        6.8
+      ],
+      "to": [
+        9.2,
+        13.0,
+        9.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#inner"
+        },
+        "east": {
+          "texture": "#inner"
+        },
+        "south": {
+          "texture": "#inner"
+        },
+        "west": {
+          "texture": "#inner"
+        },
+        "up": {
+          "texture": "#inner"
+        },
+        "down": {
+          "texture": "#inner"
+        }
+      }
+    },
+    {
+      "name": "ch_main_cap",
+      "from": [
+        7.0,
+        12.8,
+        7.0
+      ],
+      "to": [
+        9.0,
+        13.75,
+        9.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#frosted"
+        },
+        "east": {
+          "texture": "#frosted"
+        },
+        "south": {
+          "texture": "#frosted"
+        },
+        "west": {
+          "texture": "#frosted"
+        },
+        "up": {
+          "texture": "#frosted"
+        },
+        "down": {
+          "texture": "#frosted"
+        }
+      }
+    },
+    {
+      "name": "ch_capillary",
+      "from": [
+        7.72,
+        -4.2,
+        7.72
+      ],
+      "to": [
+        8.28,
+        15.8,
+        8.28
+      ],
+      "faces": {
+        "north": {
+          "texture": "#condenser",
+          "uv": [
+            7.72,
+            0.0,
+            8.28,
+            16.0
+          ]
+        },
+        "east": {
+          "texture": "#condenser",
+          "uv": [
+            7.72,
+            0.0,
+            8.28,
+            16.0
+          ]
+        },
+        "south": {
+          "texture": "#condenser",
+          "uv": [
+            7.72,
+            0.0,
+            8.28,
+            16.0
+          ]
+        },
+        "west": {
+          "texture": "#condenser",
+          "uv": [
+            7.72,
+            0.0,
+            8.28,
+            16.0
+          ]
+        },
+        "up": {
+          "texture": "#condenser"
+        },
+        "down": {
+          "texture": "#condenser"
+        }
+      }
+    },
+    {
+      "name": "ch_side_bridge",
+      "from": [
+        8.5,
+        9.7,
+        7.2
+      ],
+      "to": [
+        11.6,
+        11.2,
+        8.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#inner"
+        },
+        "east": {
+          "texture": "#inner"
+        },
+        "south": {
+          "texture": "#inner"
+        },
+        "west": {
+          "texture": "#inner"
+        },
+        "up": {
+          "texture": "#inner"
+        },
+        "down": {
+          "texture": "#inner"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8.8,
+          10.4,
+          8.0
+        ],
+        "axis": "z",
+        "angle": 22.5
+      }
+    },
+    {
+      "name": "ch_aux_neck",
+      "from": [
+        10.45,
+        10.7,
+        7.05
+      ],
+      "to": [
+        12.55,
+        14.4,
+        8.95
+      ],
+      "faces": {
+        "north": {
+          "texture": "#inner"
+        },
+        "east": {
+          "texture": "#inner"
+        },
+        "south": {
+          "texture": "#inner"
+        },
+        "west": {
+          "texture": "#inner"
+        },
+        "up": {
+          "texture": "#inner"
+        },
+        "down": {
+          "texture": "#inner"
+        }
+      }
+    },
+    {
+      "name": "ch_aux_cap",
+      "from": [
+        10.65,
+        14.25,
+        7.25
+      ],
+      "to": [
+        12.35,
+        15.1,
+        8.75
+      ],
+      "faces": {
+        "north": {
+          "texture": "#frosted"
+        },
+        "east": {
+          "texture": "#frosted"
+        },
+        "south": {
+          "texture": "#frosted"
+        },
+        "west": {
+          "texture": "#frosted"
+        },
+        "up": {
+          "texture": "#frosted"
+        },
+        "down": {
+          "texture": "#frosted"
+        }
+      }
+    },
+    {
+      "name": "ch_thermometer",
+      "from": [
+        11.18,
+        11.2,
+        7.68
+      ],
+      "to": [
+        11.82,
+        17.2,
+        8.32
+      ],
+      "faces": {
+        "north": {
+          "texture": "#thermo",
+          "uv": [
+            11.18,
+            0.0,
+            11.82,
+            6.0
+          ]
+        },
+        "east": {
+          "texture": "#thermo",
+          "uv": [
+            7.68,
+            0.0,
+            8.32,
+            6.0
+          ]
+        },
+        "south": {
+          "texture": "#thermo",
+          "uv": [
+            11.18,
+            0.0,
+            11.82,
+            6.0
+          ]
+        },
+        "west": {
+          "texture": "#thermo",
+          "uv": [
+            7.68,
+            0.0,
+            8.32,
+            6.0
+          ]
+        },
+        "up": {
+          "texture": "#thermo"
+        },
+        "down": {
+          "texture": "#thermo"
+        }
+      }
+    },
+    {
+      "name": "ch_out_arm",
+      "from": [
+        12.0,
+        11.75,
+        7.2
+      ],
+      "to": [
+        15.8,
+        13.25,
+        8.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#inner"
+        },
+        "east": {
+          "texture": "#inner"
+        },
+        "south": {
+          "texture": "#inner"
+        },
+        "west": {
+          "texture": "#inner"
+        },
+        "up": {
+          "texture": "#inner"
+        },
+        "down": {
+          "texture": "#inner"
+        }
+      },
+      "rotation": {
+        "origin": [
+          12.2,
+          12.5,
+          8.0
+        ],
+        "axis": "z",
+        "angle": -22.5
+      }
+    },
+    {
+      "name": "ch_out_joint",
+      "from": [
+        14.9,
+        11.55,
+        7.0
+      ],
+      "to": [
+        16.0,
+        13.45,
+        9.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#frosted"
+        },
+        "east": {
+          "texture": "#frosted"
+        },
+        "south": {
+          "texture": "#frosted"
+        },
+        "west": {
+          "texture": "#frosted"
+        },
+        "up": {
+          "texture": "#frosted"
+        },
+        "down": {
+          "texture": "#frosted"
+        }
+      },
+      "rotation": {
+        "origin": [
+          12.2,
+          12.5,
+          8.0
+        ],
+        "axis": "z",
+        "angle": -22.5
+      }
+    }
+  ]
+}

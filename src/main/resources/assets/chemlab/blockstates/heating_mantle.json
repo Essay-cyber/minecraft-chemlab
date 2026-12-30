@@ -1,0 +1,154 @@
+{
+  "variants": {
+    "facing=north,heat_level=0,on_bench=false": {
+      "model": "chemlab:block/heating_mantle_off"
+    },
+    "facing=north,heat_level=0,on_bench=true": {
+      "model": "chemlab:block/heating_mantle_off_low"
+    },
+    "facing=east,heat_level=0,on_bench=false": {
+      "model": "chemlab:block/heating_mantle_off",
+      "y": 90
+    },
+    "facing=east,heat_level=0,on_bench=true": {
+      "model": "chemlab:block/heating_mantle_off_low",
+      "y": 90
+    },
+    "facing=south,heat_level=0,on_bench=false": {
+      "model": "chemlab:block/heating_mantle_off",
+      "y": 180
+    },
+    "facing=south,heat_level=0,on_bench=true": {
+      "model": "chemlab:block/heating_mantle_off_low",
+      "y": 180
+    },
+    "facing=west,heat_level=0,on_bench=false": {
+      "model": "chemlab:block/heating_mantle_off",
+      "y": 270
+    },
+    "facing=west,heat_level=0,on_bench=true": {
+      "model": "chemlab:block/heating_mantle_off_low",
+      "y": 270
+    },
+    "facing=north,heat_level=1,on_bench=false": {
+      "model": "chemlab:block/heating_mantle_on"
+    },
+    "facing=north,heat_level=1,on_bench=true": {
+      "model": "chemlab:block/heating_mantle_on_low"
+    },
+    "facing=east,heat_level=1,on_bench=false": {
+      "model": "chemlab:block/heating_mantle_on",
+      "y": 90
+    },
+    "facing=east,heat_level=1,on_bench=true": {
+      "model": "chemlab:block/heating_mantle_on_low",
+      "y": 90
+    },
+    "facing=south,heat_level=1,on_bench=false": {
+      "model": "chemlab:block/heating_mantle_on",
+      "y": 180
+    },
+    "facing=south,heat_level=1,on_bench=true": {
+      "model": "chemlab:block/heating_mantle_on_low",
+      "y": 180
+    },
+    "facing=west,heat_level=1,on_bench=false": {
+      "model": "chemlab:block/heating_mantle_on",
+      "y": 270
+    },
+    "facing=west,heat_level=1,on_bench=true": {
+      "model": "chemlab:block/heating_mantle_on_low",
+      "y": 270
+    },
+    "facing=north,heat_level=2,on_bench=false": {
+      "model": "chemlab:block/heating_mantle_on"
+    },
+    "facing=north,heat_level=2,on_bench=true": {
+      "model": "chemlab:block/heating_mantle_on_low"
+    },
+    "facing=east,heat_level=2,on_bench=false": {
+      "model": "chemlab:block/heating_mantle_on",
+      "y": 90
+    },
+    "facing=east,heat_level=2,on_bench=true": {
+      "model": "chemlab:block/heating_mantle_on_low",
+      "y": 90
+    },
+    "facing=south,heat_level=2,on_bench=false": {
+      "model": "chemlab:block/heating_mantle_on",
+      "y": 180
+    },
+    "facing=south,heat_level=2,on_bench=true": {
+      "model": "chemlab:block/heating_mantle_on_low",
+      "y": 180
+    },
+    "facing=west,heat_level=2,on_bench=false": {
+      "model": "chemlab:block/heating_mantle_on",
+      "y": 270
+    },
+    "facing=west,heat_level=2,on_bench=true": {
+      "model": "chemlab:block/heating_mantle_on_low",
+      "y": 270
+    },
+    "facing=north,heat_level=3,on_bench=false": {
+      "model": "chemlab:block/heating_mantle_on"
+    },
+    "facing=north,heat_level=3,on_bench=true": {
+      "model": "chemlab:block/heating_mantle_on_low"
+    },
+    "facing=east,heat_level=3,on_bench=false": {
+      "model": "chemlab:block/heating_mantle_on",
+      "y": 90
+    },
+    "facing=east,heat_level=3,on_bench=true": {
+      "model": "chemlab:block/heating_mantle_on_low",
+      "y": 90
+    },
+    "facing=south,heat_level=3,on_bench=false": {
+      "model": "chemlab:block/heating_mantle_on",
+      "y": 180
+    },
+    "facing=south,heat_level=3,on_bench=true": {
+      "model": "chemlab:block/heating_mantle_on_low",
+      "y": 180
+    },
+    "facing=west,heat_level=3,on_bench=false": {
+      "model": "chemlab:block/heating_mantle_on",
+      "y": 270
+    },
+    "facing=west,heat_level=3,on_bench=true": {
+      "model": "chemlab:block/heating_mantle_on_low",
+      "y": 270
+    },
+    "facing=north,heat_level=4,on_bench=false": {
+      "model": "chemlab:block/heating_mantle_on"
+    },
+    "facing=north,heat_level=4,on_bench=true": {
+      "model": "chemlab:block/heating_mantle_on_low"
+    },
+    "facing=east,heat_level=4,on_bench=false": {
+      "model": "chemlab:block/heating_mantle_on",
+      "y": 90
+    },
+    "facing=east,heat_level=4,on_bench=true": {
+      "model": "chemlab:block/heating_mantle_on_low",
+      "y": 90
+    },
+    "facing=south,heat_level=4,on_bench=false": {
+      "model": "chemlab:block/heating_mantle_on",
+      "y": 180
+    },
+    "facing=south,heat_level=4,on_bench=true": {
+      "model": "chemlab:block/heating_mantle_on_low",
+      "y": 180
+    },
+    "facing=west,heat_level=4,on_bench=false": {
+      "model": "chemlab:block/heating_mantle_on",
+      "y": 270
+    },
+    "facing=west,heat_level=4,on_bench=true": {
+      "model": "chemlab:block/heating_mantle_on_low",
+      "y": 270
+    }
+  }
+}

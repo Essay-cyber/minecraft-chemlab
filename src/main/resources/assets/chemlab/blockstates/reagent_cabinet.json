@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "chemlab:block/reagent_cabinet"
+    },
+    "facing=east": {
+      "model": "chemlab:block/reagent_cabinet",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "chemlab:block/reagent_cabinet",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "chemlab:block/reagent_cabinet",
+      "y": 270
+    }
+  }
+}

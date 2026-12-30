@@ -1,0 +1,27 @@
+{
+  "replace": false,
+  "values": [
+    "chemlab:heating_mantle",
+    "chemlab:vacuum_pump",
+    "chemlab:rotary_evaporator",
+    "chemlab:lab_bench",
+    "chemlab:reagent_cabinet",
+    "chemlab:reagent_rack",
+    "chemlab:lab_sink",
+    "chemlab:fume_hood",
+    "chemlab:lab_wall_panel",
+    "chemlab:lab_wall_dado",
+    "chemlab:lab_safety_sign",
+    "chemlab:lab_floor_tile",
+    "chemlab:lab_floor_hazard",
+    "chemlab:lab_security_door",
+    "chemlab:lab_sliding_door",
+    "chemlab:large_fume_hood",
+    "chemlab:extra_large_fume_hood",
+    "chemlab:large_fume_hood_part",
+    "chemlab:exhaust_duct",
+    "chemlab:lab_exhaust_fan",
+    "chemlab:nmr_spectrometer",
+    "chemlab:nmr_spectrometer_part"
+  ]
+}

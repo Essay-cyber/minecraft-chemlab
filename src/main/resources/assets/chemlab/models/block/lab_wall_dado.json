@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "chemlab:block/lab_wall_panel",
+    "side": "chemlab:block/lab_wall_dado"
+  }
+}

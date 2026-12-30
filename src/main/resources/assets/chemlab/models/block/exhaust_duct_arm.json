@@ -1,0 +1,74 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "chemlab:block/exhaust_duct",
+    "duct": "chemlab:block/exhaust_duct",
+    "flange": "chemlab:block/exhaust_flange"
+  },
+  "elements": [
+    {
+      "from": [
+        4.8,
+        4.8,
+        0.0
+      ],
+      "to": [
+        11.2,
+        11.2,
+        4.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#duct"
+        },
+        "south": {
+          "texture": "#duct"
+        },
+        "east": {
+          "texture": "#duct"
+        },
+        "west": {
+          "texture": "#duct"
+        },
+        "up": {
+          "texture": "#duct"
+        },
+        "down": {
+          "texture": "#duct"
+        }
+      }
+    },
+    {
+      "from": [
+        4.2,
+        4.2,
+        0.2
+      ],
+      "to": [
+        11.8,
+        11.8,
+        1.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#flange"
+        },
+        "south": {
+          "texture": "#flange"
+        },
+        "east": {
+          "texture": "#flange"
+        },
+        "west": {
+          "texture": "#flange"
+        },
+        "up": {
+          "texture": "#flange"
+        },
+        "down": {
+          "texture": "#flange"
+        }
+      }
+    }
+  ]
+}

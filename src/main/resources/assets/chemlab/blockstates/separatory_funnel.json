@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "facing=south,has_stopper=false,on_bench=false": {
+      "model": "chemlab:block/separatory_funnel"
+    },
+    "facing=west,has_stopper=false,on_bench=false": {
+      "model": "chemlab:block/separatory_funnel",
+      "y": 90
+    },
+    "facing=north,has_stopper=false,on_bench=false": {
+      "model": "chemlab:block/separatory_funnel",
+      "y": 180
+    },
+    "facing=east,has_stopper=false,on_bench=false": {
+      "model": "chemlab:block/separatory_funnel",
+      "y": 270
+    },
+    "facing=south,has_stopper=false,on_bench=true": {
+      "model": "chemlab:block/separatory_funnel_low"
+    },
+    "facing=west,has_stopper=false,on_bench=true": {
+      "model": "chemlab:block/separatory_funnel_low",
+      "y": 90
+    },
+    "facing=north,has_stopper=false,on_bench=true": {
+      "model": "chemlab:block/separatory_funnel_low",
+      "y": 180
+    },
+    "facing=east,has_stopper=false,on_bench=true": {
+      "model": "chemlab:block/separatory_funnel_low",
+      "y": 270
+    },
+    "facing=south,has_stopper=true,on_bench=false": {
+      "model": "chemlab:block/separatory_funnel_stoppered"
+    },
+    "facing=west,has_stopper=true,on_bench=false": {
+      "model": "chemlab:block/separatory_funnel_stoppered",
+      "y": 90
+    },
+    "facing=north,has_stopper=true,on_bench=false": {
+      "model": "chemlab:block/separatory_funnel_stoppered",
+      "y": 180
+    },
+    "facing=east,has_stopper=true,on_bench=false": {
+      "model": "chemlab:block/separatory_funnel_stoppered",
+      "y": 270
+    },
+    "facing=south,has_stopper=true,on_bench=true": {
+      "model": "chemlab:block/separatory_funnel_stoppered_low"
+    },
+    "facing=west,has_stopper=true,on_bench=true": {
+      "model": "chemlab:block/separatory_funnel_stoppered_low",
+      "y": 90
+    },
+    "facing=north,has_stopper=true,on_bench=true": {
+      "model": "chemlab:block/separatory_funnel_stoppered_low",
+      "y": 180
+    },
+    "facing=east,has_stopper=true,on_bench=true": {
+      "model": "chemlab:block/separatory_funnel_stoppered_low",
+      "y": 270
+    }
+  }
+}

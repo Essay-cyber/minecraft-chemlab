@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "chemlab:block/dry_ice_acetone_bath"
+    }
+  }
+}

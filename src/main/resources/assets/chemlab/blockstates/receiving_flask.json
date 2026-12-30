@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "facing=north,has_adapter=false,on_bench=false": {
+      "model": "chemlab:block/receiving_flask"
+    },
+    "facing=north,has_adapter=true,on_bench=false": {
+      "model": "chemlab:block/receiving_flask_adapter"
+    },
+    "facing=north,has_adapter=false,on_bench=true": {
+      "model": "chemlab:block/receiving_flask_low"
+    },
+    "facing=north,has_adapter=true,on_bench=true": {
+      "model": "chemlab:block/receiving_flask_adapter_low"
+    },
+    "facing=east,has_adapter=false,on_bench=false": {
+      "model": "chemlab:block/receiving_flask",
+      "y": 90
+    },
+    "facing=east,has_adapter=true,on_bench=false": {
+      "model": "chemlab:block/receiving_flask_adapter",
+      "y": 90
+    },
+    "facing=east,has_adapter=false,on_bench=true": {
+      "model": "chemlab:block/receiving_flask_low",
+      "y": 90
+    },
+    "facing=east,has_adapter=true,on_bench=true": {
+      "model": "chemlab:block/receiving_flask_adapter_low",
+      "y": 90
+    },
+    "facing=south,has_adapter=false,on_bench=false": {
+      "model": "chemlab:block/receiving_flask",
+      "y": 180
+    },
+    "facing=south,has_adapter=true,on_bench=false": {
+      "model": "chemlab:block/receiving_flask_adapter",
+      "y": 180
+    },
+    "facing=south,has_adapter=false,on_bench=true": {
+      "model": "chemlab:block/receiving_flask_low",
+      "y": 180
+    },
+    "facing=south,has_adapter=true,on_bench=true": {
+      "model": "chemlab:block/receiving_flask_adapter_low",
+      "y": 180
+    },
+    "facing=west,has_adapter=false,on_bench=false": {
+      "model": "chemlab:block/receiving_flask",
+      "y": 270
+    },
+    "facing=west,has_adapter=true,on_bench=false": {
+      "model": "chemlab:block/receiving_flask_adapter",
+      "y": 270
+    },
+    "facing=west,has_adapter=false,on_bench=true": {
+      "model": "chemlab:block/receiving_flask_low",
+      "y": 270
+    },
+    "facing=west,has_adapter=true,on_bench=true": {
+      "model": "chemlab:block/receiving_flask_adapter_low",
+      "y": 270
+    }
+  }
+}

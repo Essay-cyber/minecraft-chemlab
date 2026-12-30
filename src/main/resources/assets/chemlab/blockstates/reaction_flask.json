@@ -1,0 +1,784 @@
+{
+  "variants": {
+    "condenser=none,facing=south,mount=bench": {
+      "model": "chemlab:block/reaction_flask"
+    },
+    "condenser=none,facing=west,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 90
+    },
+    "condenser=none,facing=north,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 180
+    },
+    "condenser=none,facing=east,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 270
+    },
+    "condenser=none,facing=south,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low"
+    },
+    "condenser=none,facing=west,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 90
+    },
+    "condenser=none,facing=north,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 180
+    },
+    "condenser=none,facing=east,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 270
+    },
+    "condenser=none,facing=south,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated"
+    },
+    "condenser=none,facing=west,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 90
+    },
+    "condenser=none,facing=north,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 180
+    },
+    "condenser=none,facing=east,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 270
+    },
+    "condenser=none,facing=south,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low"
+    },
+    "condenser=none,facing=west,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 90
+    },
+    "condenser=none,facing=north,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 180
+    },
+    "condenser=none,facing=east,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 270
+    },
+    "condenser=liebig,facing=south,mount=bench": {
+      "model": "chemlab:block/reaction_flask_liebig"
+    },
+    "condenser=liebig,facing=west,mount=bench": {
+      "model": "chemlab:block/reaction_flask_liebig",
+      "y": 90
+    },
+    "condenser=liebig,facing=north,mount=bench": {
+      "model": "chemlab:block/reaction_flask_liebig",
+      "y": 180
+    },
+    "condenser=liebig,facing=east,mount=bench": {
+      "model": "chemlab:block/reaction_flask_liebig",
+      "y": 270
+    },
+    "condenser=liebig,facing=south,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_liebig_low"
+    },
+    "condenser=liebig,facing=west,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_liebig_low",
+      "y": 90
+    },
+    "condenser=liebig,facing=north,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_liebig_low",
+      "y": 180
+    },
+    "condenser=liebig,facing=east,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_liebig_low",
+      "y": 270
+    },
+    "condenser=liebig,facing=south,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_liebig"
+    },
+    "condenser=liebig,facing=west,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_liebig",
+      "y": 90
+    },
+    "condenser=liebig,facing=north,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_liebig",
+      "y": 180
+    },
+    "condenser=liebig,facing=east,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_liebig",
+      "y": 270
+    },
+    "condenser=liebig,facing=south,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_liebig_low"
+    },
+    "condenser=liebig,facing=west,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_liebig_low",
+      "y": 90
+    },
+    "condenser=liebig,facing=north,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_liebig_low",
+      "y": 180
+    },
+    "condenser=liebig,facing=east,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_liebig_low",
+      "y": 270
+    },
+    "condenser=allihn,facing=south,mount=bench": {
+      "model": "chemlab:block/reaction_flask_allihn"
+    },
+    "condenser=allihn,facing=west,mount=bench": {
+      "model": "chemlab:block/reaction_flask_allihn",
+      "y": 90
+    },
+    "condenser=allihn,facing=north,mount=bench": {
+      "model": "chemlab:block/reaction_flask_allihn",
+      "y": 180
+    },
+    "condenser=allihn,facing=east,mount=bench": {
+      "model": "chemlab:block/reaction_flask_allihn",
+      "y": 270
+    },
+    "condenser=allihn,facing=south,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_allihn_low"
+    },
+    "condenser=allihn,facing=west,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_allihn_low",
+      "y": 90
+    },
+    "condenser=allihn,facing=north,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_allihn_low",
+      "y": 180
+    },
+    "condenser=allihn,facing=east,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_allihn_low",
+      "y": 270
+    },
+    "condenser=allihn,facing=south,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_allihn"
+    },
+    "condenser=allihn,facing=west,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_allihn",
+      "y": 90
+    },
+    "condenser=allihn,facing=north,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_allihn",
+      "y": 180
+    },
+    "condenser=allihn,facing=east,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_allihn",
+      "y": 270
+    },
+    "condenser=allihn,facing=south,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_allihn_low"
+    },
+    "condenser=allihn,facing=west,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_allihn_low",
+      "y": 90
+    },
+    "condenser=allihn,facing=north,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_allihn_low",
+      "y": 180
+    },
+    "condenser=allihn,facing=east,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_allihn_low",
+      "y": 270
+    },
+    "condenser=graham,facing=south,mount=bench": {
+      "model": "chemlab:block/reaction_flask_graham"
+    },
+    "condenser=graham,facing=west,mount=bench": {
+      "model": "chemlab:block/reaction_flask_graham",
+      "y": 90
+    },
+    "condenser=graham,facing=north,mount=bench": {
+      "model": "chemlab:block/reaction_flask_graham",
+      "y": 180
+    },
+    "condenser=graham,facing=east,mount=bench": {
+      "model": "chemlab:block/reaction_flask_graham",
+      "y": 270
+    },
+    "condenser=graham,facing=south,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_graham_low"
+    },
+    "condenser=graham,facing=west,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_graham_low",
+      "y": 90
+    },
+    "condenser=graham,facing=north,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_graham_low",
+      "y": 180
+    },
+    "condenser=graham,facing=east,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_graham_low",
+      "y": 270
+    },
+    "condenser=graham,facing=south,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_graham"
+    },
+    "condenser=graham,facing=west,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_graham",
+      "y": 90
+    },
+    "condenser=graham,facing=north,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_graham",
+      "y": 180
+    },
+    "condenser=graham,facing=east,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_graham",
+      "y": 270
+    },
+    "condenser=graham,facing=south,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_graham_low"
+    },
+    "condenser=graham,facing=west,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_graham_low",
+      "y": 90
+    },
+    "condenser=graham,facing=north,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_graham_low",
+      "y": 180
+    },
+    "condenser=graham,facing=east,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_graham_low",
+      "y": 270
+    },
+    "condenser=distillation_head,facing=south,mount=bench": {
+      "model": "chemlab:block/reaction_flask_distillation_head"
+    },
+    "condenser=distillation_head,facing=west,mount=bench": {
+      "model": "chemlab:block/reaction_flask_distillation_head",
+      "y": 90
+    },
+    "condenser=distillation_head,facing=north,mount=bench": {
+      "model": "chemlab:block/reaction_flask_distillation_head",
+      "y": 180
+    },
+    "condenser=distillation_head,facing=east,mount=bench": {
+      "model": "chemlab:block/reaction_flask_distillation_head",
+      "y": 270
+    },
+    "condenser=distillation_head,facing=south,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_distillation_head_low"
+    },
+    "condenser=distillation_head,facing=west,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_distillation_head_low",
+      "y": 90
+    },
+    "condenser=distillation_head,facing=north,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_distillation_head_low",
+      "y": 180
+    },
+    "condenser=distillation_head,facing=east,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_distillation_head_low",
+      "y": 270
+    },
+    "condenser=distillation_head,facing=south,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_distillation_head"
+    },
+    "condenser=distillation_head,facing=west,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_distillation_head",
+      "y": 90
+    },
+    "condenser=distillation_head,facing=north,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_distillation_head",
+      "y": 180
+    },
+    "condenser=distillation_head,facing=east,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_distillation_head",
+      "y": 270
+    },
+    "condenser=distillation_head,facing=south,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_distillation_head_low"
+    },
+    "condenser=distillation_head,facing=west,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_distillation_head_low",
+      "y": 90
+    },
+    "condenser=distillation_head,facing=north,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_distillation_head_low",
+      "y": 180
+    },
+    "condenser=distillation_head,facing=east,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_distillation_head_low",
+      "y": 270
+    },
+    "condenser=claisen_head,facing=south,mount=bench": {
+      "model": "chemlab:block/reaction_flask_claisen_head"
+    },
+    "condenser=claisen_head,facing=west,mount=bench": {
+      "model": "chemlab:block/reaction_flask_claisen_head",
+      "y": 90
+    },
+    "condenser=claisen_head,facing=north,mount=bench": {
+      "model": "chemlab:block/reaction_flask_claisen_head",
+      "y": 180
+    },
+    "condenser=claisen_head,facing=east,mount=bench": {
+      "model": "chemlab:block/reaction_flask_claisen_head",
+      "y": 270
+    },
+    "condenser=claisen_head,facing=south,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_claisen_head_low"
+    },
+    "condenser=claisen_head,facing=west,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_claisen_head_low",
+      "y": 90
+    },
+    "condenser=claisen_head,facing=north,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_claisen_head_low",
+      "y": 180
+    },
+    "condenser=claisen_head,facing=east,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_claisen_head_low",
+      "y": 270
+    },
+    "condenser=claisen_head,facing=south,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_claisen_head"
+    },
+    "condenser=claisen_head,facing=west,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_claisen_head",
+      "y": 90
+    },
+    "condenser=claisen_head,facing=north,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_claisen_head",
+      "y": 180
+    },
+    "condenser=claisen_head,facing=east,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_claisen_head",
+      "y": 270
+    },
+    "condenser=claisen_head,facing=south,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_claisen_head_low"
+    },
+    "condenser=claisen_head,facing=west,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_claisen_head_low",
+      "y": 90
+    },
+    "condenser=claisen_head,facing=north,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_claisen_head_low",
+      "y": 180
+    },
+    "condenser=claisen_head,facing=east,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_claisen_head_low",
+      "y": 270
+    },
+    "condenser=stopper,facing=south,mount=bench": {
+      "model": "chemlab:block/reaction_flask_stopper"
+    },
+    "condenser=stopper,facing=west,mount=bench": {
+      "model": "chemlab:block/reaction_flask_stopper",
+      "y": 90
+    },
+    "condenser=stopper,facing=north,mount=bench": {
+      "model": "chemlab:block/reaction_flask_stopper",
+      "y": 180
+    },
+    "condenser=stopper,facing=east,mount=bench": {
+      "model": "chemlab:block/reaction_flask_stopper",
+      "y": 270
+    },
+    "condenser=stopper,facing=south,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_stopper_low"
+    },
+    "condenser=stopper,facing=west,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_stopper_low",
+      "y": 90
+    },
+    "condenser=stopper,facing=north,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_stopper_low",
+      "y": 180
+    },
+    "condenser=stopper,facing=east,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_stopper_low",
+      "y": 270
+    },
+    "condenser=stopper,facing=south,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_stopper"
+    },
+    "condenser=stopper,facing=west,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_stopper",
+      "y": 90
+    },
+    "condenser=stopper,facing=north,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_stopper",
+      "y": 180
+    },
+    "condenser=stopper,facing=east,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated_stopper",
+      "y": 270
+    },
+    "condenser=stopper,facing=south,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_stopper_low"
+    },
+    "condenser=stopper,facing=west,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_stopper_low",
+      "y": 90
+    },
+    "condenser=stopper,facing=north,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_stopper_low",
+      "y": 180
+    },
+    "condenser=stopper,facing=east,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_stopper_low",
+      "y": 270
+    },
+    "condenser=vigreux,facing=south,mount=bench": {
+      "model": "chemlab:block/reaction_flask"
+    },
+    "condenser=vigreux,facing=west,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 90
+    },
+    "condenser=vigreux,facing=north,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 180
+    },
+    "condenser=vigreux,facing=east,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 270
+    },
+    "condenser=vigreux,facing=south,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low"
+    },
+    "condenser=vigreux,facing=west,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 90
+    },
+    "condenser=vigreux,facing=north,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 180
+    },
+    "condenser=vigreux,facing=east,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 270
+    },
+    "condenser=vigreux,facing=south,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated"
+    },
+    "condenser=vigreux,facing=west,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 90
+    },
+    "condenser=vigreux,facing=north,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 180
+    },
+    "condenser=vigreux,facing=east,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 270
+    },
+    "condenser=vigreux,facing=south,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low"
+    },
+    "condenser=vigreux,facing=west,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 90
+    },
+    "condenser=vigreux,facing=north,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 180
+    },
+    "condenser=vigreux,facing=east,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 270
+    },
+    "condenser=dean_stark,facing=south,mount=bench": {
+      "model": "chemlab:block/reaction_flask"
+    },
+    "condenser=dean_stark,facing=west,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 90
+    },
+    "condenser=dean_stark,facing=north,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 180
+    },
+    "condenser=dean_stark,facing=east,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 270
+    },
+    "condenser=dean_stark,facing=south,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low"
+    },
+    "condenser=dean_stark,facing=west,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 90
+    },
+    "condenser=dean_stark,facing=north,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 180
+    },
+    "condenser=dean_stark,facing=east,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 270
+    },
+    "condenser=dean_stark,facing=south,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated"
+    },
+    "condenser=dean_stark,facing=west,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 90
+    },
+    "condenser=dean_stark,facing=north,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 180
+    },
+    "condenser=dean_stark,facing=east,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 270
+    },
+    "condenser=dean_stark,facing=south,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low"
+    },
+    "condenser=dean_stark,facing=west,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 90
+    },
+    "condenser=dean_stark,facing=north,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 180
+    },
+    "condenser=dean_stark,facing=east,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 270
+    },
+    "condenser=drying_tube,facing=south,mount=bench": {
+      "model": "chemlab:block/reaction_flask"
+    },
+    "condenser=drying_tube,facing=west,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 90
+    },
+    "condenser=drying_tube,facing=north,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 180
+    },
+    "condenser=drying_tube,facing=east,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 270
+    },
+    "condenser=drying_tube,facing=south,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low"
+    },
+    "condenser=drying_tube,facing=west,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 90
+    },
+    "condenser=drying_tube,facing=north,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 180
+    },
+    "condenser=drying_tube,facing=east,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 270
+    },
+    "condenser=drying_tube,facing=south,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated"
+    },
+    "condenser=drying_tube,facing=west,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 90
+    },
+    "condenser=drying_tube,facing=north,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 180
+    },
+    "condenser=drying_tube,facing=east,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 270
+    },
+    "condenser=drying_tube,facing=south,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low"
+    },
+    "condenser=drying_tube,facing=west,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 90
+    },
+    "condenser=drying_tube,facing=north,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 180
+    },
+    "condenser=drying_tube,facing=east,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 270
+    },
+    "condenser=rubber_septum,facing=south,mount=bench": {
+      "model": "chemlab:block/reaction_flask"
+    },
+    "condenser=rubber_septum,facing=west,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 90
+    },
+    "condenser=rubber_septum,facing=north,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 180
+    },
+    "condenser=rubber_septum,facing=east,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 270
+    },
+    "condenser=rubber_septum,facing=south,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low"
+    },
+    "condenser=rubber_septum,facing=west,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 90
+    },
+    "condenser=rubber_septum,facing=north,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 180
+    },
+    "condenser=rubber_septum,facing=east,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 270
+    },
+    "condenser=rubber_septum,facing=south,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated"
+    },
+    "condenser=rubber_septum,facing=west,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 90
+    },
+    "condenser=rubber_septum,facing=north,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 180
+    },
+    "condenser=rubber_septum,facing=east,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 270
+    },
+    "condenser=rubber_septum,facing=south,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low"
+    },
+    "condenser=rubber_septum,facing=west,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 90
+    },
+    "condenser=rubber_septum,facing=north,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 180
+    },
+    "condenser=rubber_septum,facing=east,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 270
+    },
+    "condenser=overhead_stirrer,facing=south,mount=bench": {
+      "model": "chemlab:block/reaction_flask"
+    },
+    "condenser=overhead_stirrer,facing=west,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 90
+    },
+    "condenser=overhead_stirrer,facing=north,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 180
+    },
+    "condenser=overhead_stirrer,facing=east,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 270
+    },
+    "condenser=overhead_stirrer,facing=south,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low"
+    },
+    "condenser=overhead_stirrer,facing=west,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 90
+    },
+    "condenser=overhead_stirrer,facing=north,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 180
+    },
+    "condenser=overhead_stirrer,facing=east,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 270
+    },
+    "condenser=overhead_stirrer,facing=south,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated"
+    },
+    "condenser=overhead_stirrer,facing=west,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 90
+    },
+    "condenser=overhead_stirrer,facing=north,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 180
+    },
+    "condenser=overhead_stirrer,facing=east,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 270
+    },
+    "condenser=overhead_stirrer,facing=south,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low"
+    },
+    "condenser=overhead_stirrer,facing=west,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 90
+    },
+    "condenser=overhead_stirrer,facing=north,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 180
+    },
+    "condenser=overhead_stirrer,facing=east,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 270
+    },
+    "condenser=dropping_funnel,facing=south,mount=bench": {
+      "model": "chemlab:block/reaction_flask"
+    },
+    "condenser=dropping_funnel,facing=west,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 90
+    },
+    "condenser=dropping_funnel,facing=north,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 180
+    },
+    "condenser=dropping_funnel,facing=east,mount=bench": {
+      "model": "chemlab:block/reaction_flask",
+      "y": 270
+    },
+    "condenser=dropping_funnel,facing=south,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low"
+    },
+    "condenser=dropping_funnel,facing=west,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 90
+    },
+    "condenser=dropping_funnel,facing=north,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 180
+    },
+    "condenser=dropping_funnel,facing=east,mount=low_bench": {
+      "model": "chemlab:block/reaction_flask_low",
+      "y": 270
+    },
+    "condenser=dropping_funnel,facing=south,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated"
+    },
+    "condenser=dropping_funnel,facing=west,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 90
+    },
+    "condenser=dropping_funnel,facing=north,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 180
+    },
+    "condenser=dropping_funnel,facing=east,mount=mantle": {
+      "model": "chemlab:block/reaction_flask_seated",
+      "y": 270
+    },
+    "condenser=dropping_funnel,facing=south,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low"
+    },
+    "condenser=dropping_funnel,facing=west,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 90
+    },
+    "condenser=dropping_funnel,facing=north,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 180
+    },
+    "condenser=dropping_funnel,facing=east,mount=low_mantle": {
+      "model": "chemlab:block/reaction_flask_seated_low",
+      "y": 270
+    }
+  }
+}

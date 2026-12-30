@@ -1,0 +1,40 @@
+{
+  "variants": {
+    "eluent=0,on_bench=false": {
+      "model": "chemlab:block/tlc_chamber"
+    },
+    "eluent=1,on_bench=false": {
+      "model": "chemlab:block/tlc_chamber"
+    },
+    "eluent=2,on_bench=false": {
+      "model": "chemlab:block/tlc_chamber"
+    },
+    "eluent=3,on_bench=false": {
+      "model": "chemlab:block/tlc_chamber"
+    },
+    "eluent=4,on_bench=false": {
+      "model": "chemlab:block/tlc_chamber"
+    },
+    "eluent=5,on_bench=false": {
+      "model": "chemlab:block/tlc_chamber"
+    },
+    "eluent=0,on_bench=true": {
+      "model": "chemlab:block/tlc_chamber_low"
+    },
+    "eluent=1,on_bench=true": {
+      "model": "chemlab:block/tlc_chamber_low"
+    },
+    "eluent=2,on_bench=true": {
+      "model": "chemlab:block/tlc_chamber_low"
+    },
+    "eluent=3,on_bench=true": {
+      "model": "chemlab:block/tlc_chamber_low"
+    },
+    "eluent=4,on_bench=true": {
+      "model": "chemlab:block/tlc_chamber_low"
+    },
+    "eluent=5,on_bench=true": {
+      "model": "chemlab:block/tlc_chamber_low"
+    }
+  }
+}
