@@ -1389,7 +1389,7 @@ public final class ChemDatabase {
     }
 
 
-    private static final String BUILTIN_LIBRARY_VERSION = "2026.12.v50_tetrazole_and_multiring_fix";
+    private static final String BUILTIN_LIBRARY_VERSION = "2026.12.v51_purge_legacy_live_da";
 
     /**
      * 旧存档平滑迁移：基于 db_meta 版本号自动增量同步新增的内置化合物与反应（严格保留玩家自定义与实时推演记录，避免 ID 冲突）。
@@ -1732,19 +1732,14 @@ public final class ChemDatabase {
                                OR name LIKE '%氯仿/叔丁醇钾%' OR name LIKE '%溴仿/叔丁醇钾%'
                                OR name LIKE '%二氯卡宾%环加成%' OR name LIKE '%二溴卡宾%环加成%' OR name LIKE '%亚甲基卡宾%环加成%')
                     """);
-                    // v35/v38: 清理旧存档中由 Diels-Alder / Claisen / 酰胺误缩合 / 高张力环丙烯 E2 产生的失控聚合与错误缓存反应
+                    // v35/v38/v51: 全量清理旧存档中历史 live* 的 Diels-Alder / 异常巨分子聚合 / Claisen / 酰胺误缩合 / 高张力环丙烯 E2 错误缓存
                     st.execute("""
                         DELETE FROM reaction_reactants WHERE reaction_id IN (
                             SELECT id FROM reactions
                             WHERE source LIKE 'live%'
                               AND (
-                                  (name LIKE '%Diels-Alder%'
-                                   AND (reactants_json LIKE '%CNC=CC=CC=C1C=CC=C1%'
-                                        OR reactants_json LIKE '%C1C2C=CC1C(NC)%'
-                                        OR products_json LIKE '%C1C2C=CC1C(NC)%'
-                                        OR products_json LIKE '%CNC1C2C=CC(C2)C1%'
-                                        OR products_json LIKE '%CNC1C=CC(C=C2C=CC=C2)%'
-                                        OR products_json LIKE '%C1=CC2CC1C1CC3C4%'))
+                                  name LIKE '%Diels-Alder%'
+                                  OR LENGTH(products_json) > 120
                                   OR (name LIKE '%Claisen 酯缩合%' AND reactants_json LIKE '%CCOC(=O)CC(C)=O%')
                                   OR (name LIKE '%亚胺 Schiff 碱%' AND reactants_json LIKE '%CC(=O)Nc1ccccc1%')
                                   OR (name LIKE '%乙酸酐选择性 N-乙酰化%' AND reactants_json LIKE '%CC(=O)Nc1ccccc1%')
@@ -1761,25 +1756,27 @@ public final class ChemDatabase {
                         DELETE FROM reaction_products WHERE reaction_id IN (
                             SELECT id FROM reactions
                             WHERE source LIKE 'live%'
-                              AND name LIKE '%E2 消除%'
-                              AND (products_json LIKE '%ClC1=CC1%'
-                                   OR products_json LIKE '%BrC1=CC1%'
-                                   OR products_json LIKE '%C1=CC1%'
-                                   OR reactants_json LIKE '%ClC1(Cl)CC1%'
-                                   OR reactants_json LIKE '%BrC1(Br)CC1%')
+                              AND (
+                                  name LIKE '%Diels-Alder%'
+                                  OR LENGTH(products_json) > 120
+                                  OR (name LIKE '%Claisen 酯缩合%' AND reactants_json LIKE '%CCOC(=O)CC(C)=O%')
+                                  OR (name LIKE '%亚胺 Schiff 碱%' AND reactants_json LIKE '%CC(=O)Nc1ccccc1%')
+                                  OR (name LIKE '%乙酸酐选择性 N-乙酰化%' AND reactants_json LIKE '%CC(=O)Nc1ccccc1%')
+                                  OR (name LIKE '%E2 消除%'
+                                      AND (products_json LIKE '%ClC1=CC1%'
+                                           OR products_json LIKE '%BrC1=CC1%'
+                                           OR products_json LIKE '%C1=CC1%'
+                                           OR reactants_json LIKE '%ClC1(Cl)CC1%'
+                                           OR reactants_json LIKE '%BrC1(Br)CC1%'))
+                              )
                         )
                     """);
                     st.execute("""
                         DELETE FROM reactions
                         WHERE source LIKE 'live%'
                           AND (
-                              (name LIKE '%Diels-Alder%'
-                               AND (reactants_json LIKE '%CNC=CC=CC=C1C=CC=C1%'
-                                    OR reactants_json LIKE '%C1C2C=CC1C(NC)%'
-                                    OR products_json LIKE '%C1C2C=CC1C(NC)%'
-                                    OR products_json LIKE '%CNC1C2C=CC(C2)C1%'
-                                    OR products_json LIKE '%CNC1C=CC(C=C2C=CC=C2)%'
-                                    OR products_json LIKE '%C1=CC2CC1C1CC3C4%'))
+                              name LIKE '%Diels-Alder%'
+                              OR LENGTH(products_json) > 120
                               OR (name LIKE '%Claisen 酯缩合%' AND reactants_json LIKE '%CCOC(=O)CC(C)=O%')
                               OR (name LIKE '%亚胺 Schiff 碱%' AND reactants_json LIKE '%CC(=O)Nc1ccccc1%')
                               OR (name LIKE '%乙酸酐选择性 N-乙酰化%' AND reactants_json LIKE '%CC(=O)Nc1ccccc1%')
