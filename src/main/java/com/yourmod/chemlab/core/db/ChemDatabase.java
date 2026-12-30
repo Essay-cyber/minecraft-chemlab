@@ -1389,7 +1389,7 @@ public final class ChemDatabase {
     }
 
 
-    private static final String BUILTIN_LIBRARY_VERSION = "2026.12.v49_biaryl_and_placeholder_fix";
+    private static final String BUILTIN_LIBRARY_VERSION = "2026.12.v50_tetrazole_and_multiring_fix";
 
     /**
      * 旧存档平滑迁移：基于 db_meta 版本号自动增量同步新增的内置化合物与反应（严格保留玩家自定义与实时推演记录，避免 ID 冲突）。
@@ -1886,13 +1886,14 @@ public final class ChemDatabase {
                            OR name_zh LIKE '合成%' OR name_zh LIKE '有机化合物 (%'
                            OR name_zh LIKE '有机钠盐 (%' OR name_zh LIKE '硝基有机物 (%'
                            OR name_zh LIKE '芳基重氮盐%' OR name_zh LIKE '%芳基环%'
-                           OR name_zh LIKE '%芳基双环%' OR name_zh LIKE '%芳基多环%')
+                           OR name_zh LIKE '%芳基双环%' OR name_zh LIKE '%芳基多环%'
+                           OR name_zh LIKE '%环甲烷%' OR name_zh LIKE '%环甲胺%' OR name_zh LIKE '%环乙烷%')
                 """);
             } catch (SQLException ignored) {}
 
             List<String[]> toUpdate = new ArrayList<>();
             try (ResultSet rs = st.executeQuery(
-                    "SELECT smiles, name_zh, formula FROM compounds WHERE is_live = 1 OR name_zh LIKE '%衍生物 (%' OR name_zh LIKE '合成%' OR name_zh LIKE '有机化合物 (%' OR name_zh LIKE '芳基重氮盐%' OR name_zh LIKE '%芳基环%' OR name_zh LIKE '%芳基双环%' OR name_zh LIKE '%芳基多环%'")) {
+                    "SELECT smiles, name_zh, formula FROM compounds WHERE is_live = 1 OR name_zh LIKE '%衍生物 (%' OR name_zh LIKE '合成%' OR name_zh LIKE '有机化合物 (%' OR name_zh LIKE '芳基重氮盐%' OR name_zh LIKE '%芳基环%' OR name_zh LIKE '%芳基双环%' OR name_zh LIKE '%芳基多环%' OR name_zh LIKE '%环甲烷%' OR name_zh LIKE '%环甲胺%' OR name_zh LIKE '%环乙烷%'")) {
                 while (rs.next()) {
                     String smi = rs.getString(1);
                     String oldName = rs.getString(2);

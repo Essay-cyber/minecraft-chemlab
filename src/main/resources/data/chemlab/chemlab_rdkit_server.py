@@ -934,6 +934,13 @@ _RAW_EXACT_ZH_NAMES = {
     "Nc1ccccc1-c1ccccc1": "2-氨基联苯",
     "Nc1ccc(-c2ccccc2)cc1": "4-氨基联苯",
     "Cc1ccc(-c2ccccc2)cc1": "4-甲基联苯",
+    "c1nn[nH]n1": "1H-四唑",
+    "Nc1nn[nH]n1": "5-氨基-1H-四唑",
+    "O=[N+]([O-])c1nn[nH]n1": "5-硝基-1H-四唑",
+    "Cc1nn[nH]n1": "5-甲基-1H-四唑",
+    "c1nc[nH]n1": "1,2,4-三唑",
+    "c1cn[nH]n1": "1,2,3-三唑",
+    "c1ncncn1": "1,3,5-三嗪",
     "Oc1ccccc1OCCl": "2-(氯甲氧基)苯酚",
     "Oc1ccccc1OCBr": "2-(溴甲氧基)苯酚",
     "Oc1ccccc1OCCCl": "2-(2-氯乙氧基)苯酚",
@@ -1762,6 +1769,8 @@ def _name_systematic_chinese_zh(mol):
         return f"{sub_prefix}苯{'' if main_suffix == '烷' else main_suffix}"
     if n_arom >= 6 and n_rings >= 2:
         return f"{sub_prefix}{ring_prefix}{'' if main_suffix == '烷' else main_suffix}" if main_suffix != "烷" else f"{sub_prefix}多环芳烃"
+    if n_rings >= 1 and n_c <= 2 and n_n >= 1:
+        return f"{sub_prefix}含氮杂环{'' if main_suffix == '烷' else main_suffix}"
     return f"{sub_prefix}{ring_prefix}{c_stem}{unsat}{main_suffix}"
 
 
@@ -1808,6 +1817,14 @@ _RING_PARENT_SPECS = [
     ("c1ccon1", "异噁唑", False),
     ("c1cocn1", "噁唑", False),
     ("c1cscn1", "噻唑", False),
+    ("c1nn[nH]n1", "四唑", False),
+    ("c1nnn[nH]1", "四唑", False),
+    ("c1nc[nH]n1", "1,2,4-三唑", False),
+    ("c1cn[nH]n1", "1,2,3-三唑", False),
+    ("c1nnco1", "1,3,4-噁二唑", False),
+    ("c1nncs1", "1,3,4-噻二唑", False),
+    ("c1ncncn1", "1,3,5-三嗪", False),
+    ("c1nncnn1", "1,2,4,5-四嗪", False),
     ("C1COCCO1", "1,4-二氧六环", False),
     ("C1COCCN1", "吗啉", False),
     ("C1CNCCN1", "哌嗪", False),

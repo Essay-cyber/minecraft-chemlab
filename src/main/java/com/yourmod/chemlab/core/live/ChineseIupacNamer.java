@@ -57,6 +57,7 @@ public final class ChineseIupacNamer {
         if (t.startsWith("未知化合物") || t.startsWith("未知物 #")) return true;
         if (t.equals("芳基重氮盐") || t.startsWith("芳基重氮盐 (")) return true;
         if (t.contains("芳基环") || t.contains("芳基双环") || t.contains("芳基多环")) return true;
+        if (t.contains("环甲烷") || t.contains("环甲胺") || t.contains("环甲醇") || t.contains("环乙烷") || t.contains("环乙胺")) return true;
         for (String p : PLACEHOLDER_PREFIXES) {
             if (t.startsWith(p)) return true;
         }
@@ -1203,6 +1204,12 @@ public final class ChineseIupacNamer {
         if (n == 5 && nC == 4 && nO == 1 && (nAromO == 1 || ringDbl >= 2)) return "呋喃";
         if (n == 5 && nC == 4 && nS == 1 && (nAromS == 1 || ringDbl >= 2)) return "噻吩";
         if (n == 5 && nC == 4 && nN == 1 && (nAromN == 1 || ringDbl >= 2)) return "吡咯";
+        if (n == 5 && nC == 1 && nN == 4 && nO == 0 && nS == 0) return "四唑";
+        if (n == 5 && nC == 2 && nN == 3 && nO == 0 && nS == 0) return "三唑";
+        if (n == 5 && nC == 2 && nN == 2 && nO == 1 && nS == 0) return "噁二唑";
+        if (n == 5 && nC == 2 && nN == 2 && nS == 1 && nO == 0) return "噻二唑";
+        if (n == 6 && nC == 3 && nN == 3 && nO == 0 && nS == 0) return "三嗪";
+        if (n == 6 && nC == 2 && nN == 4 && nO == 0 && nS == 0) return "四嗪";
         if (n == 6 && nC == 6 && nO == 0 && nN == 0 && nS == 0 && (nArom == 6 || ringDbl >= 3)) return "苯";
         return null;
     }

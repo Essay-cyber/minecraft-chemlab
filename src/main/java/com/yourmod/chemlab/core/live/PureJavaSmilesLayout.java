@@ -638,8 +638,15 @@ public final class PureJavaSmilesLayout {
                 for (int v : ring) inSmallRing[v] = true;
             }
         }
-        // 优先排 6 元和 5 元环
-        rings.sort((r1, r2) -> Integer.compare(ringPriority(r1.length), ringPriority(r2.length)));
+        // 优先排 6 元和 5 元环；同环长时优先选择度之和更大的中心环（如 1,3,5-三苯基苯的中心苯环）
+        rings.sort((r1, r2) -> {
+            int pCmp = Integer.compare(ringPriority(r1.length), ringPriority(r2.length));
+            if (pCmp != 0) return pCmp;
+            int d1 = 0, d2 = 0;
+            for (int v : r1) d1 += g.neighborsOf(v).size();
+            for (int v : r2) d2 += g.neighborsOf(v).size();
+            return Integer.compare(d2, d1);
+        });
 
         if (!rings.isEmpty()) {
             placeRegularRing(rings.get(0), x, y, placed);
@@ -687,6 +694,7 @@ public final class PureJavaSmilesLayout {
             if (placedNbs.isEmpty()) {
                 if (k == 1) {
                     int v = unplacedNbs.get(0);
+                    if (placed[v]) continue;
                     Bond vb = g.findBond(u, v);
                     boolean flat = (comp.size() == 2)
                             || (vb != null && vb.order == 3)
@@ -696,34 +704,41 @@ public final class PureJavaSmilesLayout {
                     y[v] = y[u] + BOND_LEN * Math.sin(ang);
                     placed[v] = true;
                     q.add(v);
+                    expandAttachedRings(rings, v, Math.atan2(y[v] - y[u], x[v] - x[u]), x, y, placed, q);
                 } else if (k == 2) {
                     double[] angs = isLinearSpCenter(g, u, inSmallRing)
                             ? new double[]{0.0, Math.PI}
                             : new double[]{-Math.PI / 6.0, -5.0 * Math.PI / 6.0};
                     for (int idx = 0; idx < 2; idx++) {
                         int v = unplacedNbs.get(idx);
+                        if (placed[v]) continue;
                         x[v] = x[u] + BOND_LEN * Math.cos(angs[idx]);
                         y[v] = y[u] + BOND_LEN * Math.sin(angs[idx]);
                         placed[v] = true;
                         q.add(v);
+                        expandAttachedRings(rings, v, Math.atan2(y[v] - y[u], x[v] - x[u]), x, y, placed, q);
                     }
                 } else if (k == 3) {
                     for (int idx = 0; idx < 3; idx++) {
                         int v = unplacedNbs.get(idx);
+                        if (placed[v]) continue;
                         double ang = -Math.PI / 2.0 + 2.0 * Math.PI * idx / 3.0;
                         x[v] = x[u] + BOND_LEN * Math.cos(ang);
                         y[v] = y[u] + BOND_LEN * Math.sin(ang);
                         placed[v] = true;
                         q.add(v);
+                        expandAttachedRings(rings, v, Math.atan2(y[v] - y[u], x[v] - x[u]), x, y, placed, q);
                     }
                 } else {
                     for (int idx = 0; idx < k; idx++) {
                         int v = unplacedNbs.get(idx);
+                        if (placed[v]) continue;
                         double ang = 2.0 * Math.PI * idx / k;
                         x[v] = x[u] + BOND_LEN * Math.cos(ang);
                         y[v] = y[u] + BOND_LEN * Math.sin(ang);
                         placed[v] = true;
                         q.add(v);
+                        expandAttachedRings(rings, v, Math.atan2(y[v] - y[u], x[v] - x[u]), x, y, placed, q);
                     }
                 }
             } else if (placedNbs.size() == 1) {
@@ -731,6 +746,7 @@ public final class PureJavaSmilesLayout {
                 double inAngle = Math.atan2(y[u] - y[p], x[u] - x[p]);
                 if (k == 1) {
                     int v = unplacedNbs.get(0);
+                    if (placed[v]) continue;
                     double ang;
                     if (isLinearSpCenter(g, u, inSmallRing)) {
                         ang = inAngle; // 精确 180° 直线（丙二烯、炔烃、腈、异氰酸酯、CO2、叠氮等）
@@ -760,35 +776,42 @@ public final class PureJavaSmilesLayout {
                     y[v] = y[u] + BOND_LEN * Math.sin(ang);
                     placed[v] = true;
                     q.add(v);
+                    expandAttachedRings(rings, v, Math.atan2(y[v] - y[u], x[v] - x[u]), x, y, placed, q);
                 } else if (k == 2) {
                     // 精确 120°/120°/120° 平面三角形（羰基、羧基、硝基、异丙基、双取代烯等）
                     double[] angs = {inAngle - Math.PI / 3.0, inAngle + Math.PI / 3.0};
                     for (int idx = 0; idx < 2; idx++) {
                         int v = unplacedNbs.get(idx);
+                        if (placed[v]) continue;
                         x[v] = x[u] + BOND_LEN * Math.cos(angs[idx]);
                         y[v] = y[u] + BOND_LEN * Math.sin(angs[idx]);
                         placed[v] = true;
                         q.add(v);
+                        expandAttachedRings(rings, v, Math.atan2(y[v] - y[u], x[v] - x[u]), x, y, placed, q);
                     }
                 } else if (k == 3) {
                     // 精确 90°×4 十字投影（t-Bu、-CF3、-CCl3、-SO3H、CCl4 等）
                     double[] angs = {inAngle - Math.PI / 2.0, inAngle, inAngle + Math.PI / 2.0};
                     for (int idx = 0; idx < 3; idx++) {
                         int v = unplacedNbs.get(idx);
+                        if (placed[v]) continue;
                         x[v] = x[u] + BOND_LEN * Math.cos(angs[idx]);
                         y[v] = y[u] + BOND_LEN * Math.sin(angs[idx]);
                         placed[v] = true;
                         q.add(v);
+                        expandAttachedRings(rings, v, Math.atan2(y[v] - y[u], x[v] - x[u]), x, y, placed, q);
                     }
                 } else {
                     double spread = 1.3 * Math.PI;
                     for (int idx = 0; idx < k; idx++) {
                         int v = unplacedNbs.get(idx);
+                        if (placed[v]) continue;
                         double ang = inAngle - spread * 0.5 + spread * idx / (k - 1);
                         x[v] = x[u] + BOND_LEN * Math.cos(ang);
                         y[v] = y[u] + BOND_LEN * Math.sin(ang);
                         placed[v] = true;
                         q.add(v);
+                        expandAttachedRings(rings, v, Math.atan2(y[v] - y[u], x[v] - x[u]), x, y, placed, q);
                     }
                 }
             } else {
@@ -807,11 +830,13 @@ public final class PureJavaSmilesLayout {
                 double spread = (k == 1) ? 0.0 : (k == 2 ? (Math.PI * 0.45) : (Math.PI * 0.85));
                 for (int idx = 0; idx < k; idx++) {
                     int v = unplacedNbs.get(idx);
+                    if (placed[v]) continue;
                     double ang = (k == 1) ? baseAngle : (baseAngle - spread * 0.5 + spread * idx / (k - 1));
                     x[v] = x[u] + BOND_LEN * Math.cos(ang);
                     y[v] = y[u] + BOND_LEN * Math.sin(ang);
                     placed[v] = true;
                     q.add(v);
+                    expandAttachedRings(rings, v, Math.atan2(y[v] - y[u], x[v] - x[u]), x, y, placed, q);
                 }
             }
         }
@@ -1320,6 +1345,80 @@ public final class PureJavaSmilesLayout {
             x[ring[pos]] = cx + r * Math.cos(ang);
             y[ring[pos]] = cy + r * Math.sin(ang);
             placed[ring[pos]] = true;
+        }
+    }
+
+    /** 将通过单键挂载到 anchorAtom 上的独立环按正多边形向外排布 */
+    private static void placeAttachedRing(int[] ring, int anchorAtom, double dirAngle,
+                                          double[] x, double[] y, boolean[] placed) {
+        int m = ring.length;
+        int anchorIdx = -1;
+        for (int i = 0; i < m; i++) {
+            if (ring[i] == anchorAtom) { anchorIdx = i; break; }
+        }
+        if (anchorIdx < 0) return;
+        double r = BOND_LEN / (2.0 * Math.sin(Math.PI / m));
+        double cx = x[anchorAtom] + r * Math.cos(dirAngle);
+        double cy = y[anchorAtom] + r * Math.sin(dirAngle);
+        double startAngle = dirAngle + Math.PI;
+        for (int k = 1; k < m; k++) {
+            int pos = (anchorIdx + k) % m;
+            if (!placed[ring[pos]]) {
+                double ang = startAngle + k * (2.0 * Math.PI / m);
+                x[ring[pos]] = cx + r * Math.cos(ang);
+                y[ring[pos]] = cy + r * Math.sin(ang);
+                placed[ring[pos]] = true;
+            }
+        }
+    }
+
+    /** 放置刚挂载的独立环及其共边/共点的稠环或螺环，并全部加入 BFS 队列 */
+    private static void expandAttachedRings(List<int[]> rings, int anchorAtom, double dirAngle,
+                                            double[] x, double[] y, boolean[] placed, Deque<Integer> q) {
+        int[] seedRing = null;
+        for (int[] ring : rings) {
+            boolean hasAnchor = false;
+            int placedCnt = 0;
+            for (int v : ring) {
+                if (v == anchorAtom) hasAnchor = true;
+                if (placed[v]) placedCnt++;
+            }
+            if (hasAnchor && placedCnt == 1) {
+                seedRing = ring;
+                break;
+            }
+        }
+        if (seedRing == null) return;
+        placeAttachedRing(seedRing, anchorAtom, dirAngle, x, y, placed);
+        for (int v : seedRing) {
+            if (v != anchorAtom) q.add(v);
+        }
+        // 传播与之共边（稠环，如 1,1'-联萘）或共点（螺环）的其他小环
+        boolean progress = true;
+        while (progress) {
+            progress = false;
+            for (int[] ring : rings) {
+                int placedCnt = 0;
+                for (int v : ring) if (placed[v]) placedCnt++;
+                if (placedCnt == ring.length || placedCnt == 0) continue;
+                if (placedCnt == 2) {
+                    boolean[] before = new boolean[ring.length];
+                    for (int i = 0; i < ring.length; i++) before[i] = placed[ring[i]];
+                    placeFusedRing(ring, x, y, placed);
+                    for (int i = 0; i < ring.length; i++) {
+                        if (!before[i] && placed[ring[i]]) q.add(ring[i]);
+                    }
+                    progress = true;
+                } else if (placedCnt == 1) {
+                    boolean[] before = new boolean[ring.length];
+                    for (int i = 0; i < ring.length; i++) before[i] = placed[ring[i]];
+                    placeSpiroRing(ring, x, y, placed);
+                    for (int i = 0; i < ring.length; i++) {
+                        if (!before[i] && placed[ring[i]]) q.add(ring[i]);
+                    }
+                    progress = true;
+                }
+            }
         }
     }
 
