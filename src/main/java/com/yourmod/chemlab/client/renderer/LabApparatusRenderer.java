@@ -121,33 +121,57 @@ public final class LabApparatusRenderer {
                 }
             }
 
-            // 【第 2 阶段】半透明溶液 + 瓶底未溶沉淀颗粒层（先画液体与沉淀，再由外层无深度写入玻璃罩住）
+            // 【第 2 阶段】四相真实渲染：单/双液相分层 + 瓶底未溶沉淀颗粒层 + 纯气相雾化
             double total = be.getMixture().getTotalMoles();
             if (total > Mixture.EPSILON_MOLES) {
-                com.yourmod.chemlab.core.chemistry.SolubilityHelper.MixturePhaseSummary phase =
-                        com.yourmod.chemlab.core.chemistry.SolubilityHelper.analyze(be.getMixture(), be.getDissolutionProgress());
-                float ratio = (float) Math.max(0.16, Math.min(0.90, total / 3.5));
-                int rgb = be.getCachedLiquidColor();
-                float r = ((rgb >> 16) & 0xFF) / 255f;
-                float g = ((rgb >> 8) & 0xFF) / 255f;
-                float b = (rgb & 0xFF) / 255f;
+                com.yourmod.chemlab.core.chemistry.ReactorPhaseModel.PhaseSnapshot snap = be.getPhaseSnapshot();
                 VertexConsumer liq = buf.getBuffer(RenderType.entityTranslucent(WHITE_TEX));
-                // 仅当有液态溶剂时绘制半透明液柱；纯干固体则只画底部固体堆
-                if (phase.solventMoles() > 0.01) {
-                    float liqAlpha = phase.isClearSolution() ? 0.72f : 0.82f;
-                    switch (be.getVesselKind()) {
-                        case PEAR_SHAPED -> drawBox(ps, liq, 5.2f * P, 1.5f * P, 5.2f * P, 10.8f * P, (1.5f + 4.8f * ratio) * P, 10.8f * P, r, g, b, liqAlpha, light);
-                        case ERLENMEYER -> drawBox(ps, liq, 4.1f * P, 0.55f * P, 4.1f * P, 11.9f * P, (0.55f + 4.8f * ratio) * P, 11.9f * P, r, g, b, liqAlpha, light);
-                        case BEAKER -> drawBox(ps, liq, 4.35f * P, 0.55f * P, 4.35f * P, 11.65f * P, (0.55f + 7.6f * ratio) * P, 11.65f * P, r, g, b, liqAlpha, light);
-                        case VOLUMETRIC -> drawBox(ps, liq, 4.8f * P, 0.55f * P, 4.8f * P, 11.2f * P, (0.55f + 4.3f * ratio) * P, 11.2f * P, r, g, b, liqAlpha, light);
+                // 仅当有液态相时绘制半透明液柱（支持双液相分层）；纯干固体只画底部固体堆，纯气相只画低透明度气雾
+                if (snap.hasLiquid()) {
+                    float ratio = (float) Math.max(0.16, Math.min(0.90, snap.liquidMoles() / 3.5));
+                    float baseBot = switch (be.getVesselKind()) {
+                        case PEAR_SHAPED -> 1.5f;
+                        default -> 0.55f;
+                    };
+                    float maxLiqPx = switch (be.getVesselKind()) {
+                        case PEAR_SHAPED -> 4.8f;
+                        case ERLENMEYER -> 4.8f;
+                        case BEAKER -> 7.6f;
+                        case VOLUMETRIC -> 4.3f;
+                    };
+                    float totalPx = maxLiqPx * ratio;
+                    float x0 = switch (be.getVesselKind()) { case PEAR_SHAPED -> 5.2f; case ERLENMEYER -> 4.1f; case BEAKER -> 4.35f; case VOLUMETRIC -> 4.8f; };
+                    float x1 = 16.0f - x0;
+                    if (snap.twoLiquidPhases()) {
+                        double lowMol = snap.lowerLiquidMoles(), upMol = snap.upperLiquidMoles();
+                        float lowPx = Math.max(0.45f, (float) (totalPx * (lowMol / Math.max(1e-6, lowMol + upMol))));
+                        float upPx = Math.max(0.45f, totalPx - lowPx);
+                        int lRgb = snap.lowerLiquidColorRgb(), uRgb = snap.upperLiquidColorRgb();
+                        drawBox(ps, liq, x0 * P, baseBot * P, x0 * P, x1 * P, (baseBot + lowPx) * P, x1 * P,
+                                ((lRgb >> 16) & 0xFF) / 255f, ((lRgb >> 8) & 0xFF) / 255f, (lRgb & 0xFF) / 255f, 0.78f, light);
+                        drawBox(ps, liq, x0 * P, (baseBot + lowPx) * P, x0 * P, x1 * P, (baseBot + lowPx + upPx) * P, x1 * P,
+                                ((uRgb >> 16) & 0xFF) / 255f, ((uRgb >> 8) & 0xFF) / 255f, (uRgb & 0xFF) / 255f, 0.68f, light);
+                    } else {
+                        int rgb = snap.aqueousMoles() >= snap.organicMoles() ? snap.aqueousColorRgb() : snap.organicColorRgb();
+                        float liqAlpha = !snap.hasSolid() ? 0.72f : 0.82f;
+                        drawBox(ps, liq, x0 * P, baseBot * P, x0 * P, x1 * P, (baseBot + totalPx) * P, x1 * P,
+                                ((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, liqAlpha, light);
                     }
+                } else if (snap.hasGas() && !snap.hasSolid()) {
+                    int gRgb = snap.gasColorRgb() & 0x00FFFFFF;
+                    boolean coloredGas = gRgb != 0xDDEEFF && gRgb != 0xFFFFFF;
+                    float x0 = switch (be.getVesselKind()) { case PEAR_SHAPED -> 5.2f; case ERLENMEYER -> 4.1f; case BEAKER -> 4.35f; case VOLUMETRIC -> 4.8f; };
+                    float x1 = 16.0f - x0;
+                    drawBox(ps, liq, x0 * P, 1.0f * P, x0 * P, x1 * P, 5.5f * P, x1 * P,
+                            ((gRgb >> 16) & 0xFF) / 255f, ((gRgb >> 8) & 0xFF) / 255f, (gRgb & 0xFF) / 255f,
+                            coloredGas ? 0.28f : 0.08f, light);
                 }
-                if (phase.hasUndissolvedPrecipitate()) {
-                    int prgb = phase.precipitateColorRgb();
+                if (snap.hasSolid()) {
+                    int prgb = snap.solidColorRgb();
                     float pr = ((prgb >> 16) & 0xFF) / 255f;
                     float pg = ((prgb >> 8) & 0xFF) / 255f;
                     float pb = (prgb & 0xFF) / 255f;
-                    float solidH = (float) Math.max(0.55, Math.min(2.4, phase.undissolvedSolidMoles() * 1.15));
+                    float solidH = (float) Math.max(0.55, Math.min(2.4, snap.solidMoles() * 1.15));
                     switch (be.getVesselKind()) {
                         case PEAR_SHAPED -> drawBox(ps, liq, 5.4f * P, 1.45f * P, 5.4f * P, 10.6f * P, (1.45f + solidH * 0.75f) * P, 10.6f * P, pr, pg, pb, 0.96f, light);
                         case ERLENMEYER -> drawBox(ps, liq, 4.25f * P, 0.52f * P, 4.25f * P, 11.75f * P, (0.52f + solidH) * P, 11.75f * P, pr, pg, pb, 0.96f, light);

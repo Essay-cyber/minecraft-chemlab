@@ -313,9 +313,14 @@ public class GloveboxBlockEntity extends BlockEntity implements MenuProvider, IT
     public void validateTubingLinks() {
         if (level == null || level.isClientSide) return;
         if (gasCylinderPos != null) {
-            boolean ok = ITubingTarget.isWithinGasRange(worldPosition, gasCylinderPos)
-                    && level.getBlockEntity(gasCylinderPos) instanceof GasCylinderBlockEntity;
-            if (!ok) {
+            if (!ITubingTarget.isWithinGasRange(worldPosition, gasCylinderPos)) {
+                gasCylinderPos = null;
+                workingGasSmiles = "";
+                gasFlowing = false;
+                syncToClient();
+            } else if (!level.isLoaded(gasCylinderPos)) {
+                return;
+            } else if (!(level.getBlockEntity(gasCylinderPos) instanceof GasCylinderBlockEntity)) {
                 gasCylinderPos = null;
                 workingGasSmiles = "";
                 gasFlowing = false;

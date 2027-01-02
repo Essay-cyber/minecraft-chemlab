@@ -56,7 +56,8 @@ public final class RetrosynthesisEngine {
             Map.entry("[Cl][Fe]([Cl])[Cl]", "Cl[Fe](Cl)Cl"),
             Map.entry("[Cl][Fe][Cl]", "Cl[Fe]Cl"),
             Map.entry("[Cl][Zn][Cl]", "Cl[Zn]Cl"),
-            Map.entry("[Cl][Sn][Cl]", "Cl[Sn]Cl")
+            Map.entry("[Cl][Sn][Cl]", "Cl[Sn]Cl"),
+            Map.entry("[O]=[Mn]=[O]", "O=[Mn]=O")
     );
 
     private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(2, r -> {

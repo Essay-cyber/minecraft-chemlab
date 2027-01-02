@@ -90,9 +90,13 @@ public class TestTubeItem extends Item {
                         player.displayClientMessage(Component.literal("目标容器为空，无法取样").withStyle(ChatFormatting.YELLOW), true);
                         return InteractionResult.SUCCESS;
                     }
-                    double total = flask.getMixture().getTotalMoles();
-                    double ratio = Math.min(1.0, 0.15 / Math.max(0.001, total));
-                    Mixture sample = flask.extractFraction(ratio);
+                    double nonGasMol = flask.getPhaseSnapshot().liquidMoles() + flask.getPhaseSnapshot().solidMoles();
+                    if (nonGasMol <= Mixture.EPSILON_MOLES) {
+                        player.displayClientMessage(Component.literal("容器内仅有气态组分，请用导气胶管连接空钢瓶收集气体").withStyle(ChatFormatting.YELLOW), true);
+                        return InteractionResult.SUCCESS;
+                    }
+                    double ratio = Math.min(1.0, 0.15 / Math.max(0.001, nonGasMol));
+                    Mixture sample = flask.extractPourableNonGas(ratio);
                     ReagentBottleItem.stripStrictPureGases(sample);
                     if (sample.isEmpty()) {
                         player.displayClientMessage(Component.literal("仅含易逸散气体，无法用试管常压取样").withStyle(ChatFormatting.YELLOW), true);

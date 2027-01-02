@@ -33,6 +33,7 @@ public class MoleculeDrawCanvas {
     public enum Tool {
         BOND_1, BOND_2, BOND_3,
         RING_BENZENE, RING_6, RING_5, RING_3,
+        CHARGE_PLUS, CHARGE_MINUS,
         ERASE
     }
 
@@ -93,8 +94,18 @@ public class MoleculeDrawCanvas {
     private int dragStartAtom = -1;
     private float dragCurX = 0f, dragCurY = 0f;
     private boolean draggingFromAtom = false;
+    private boolean dragAngleSnapped = false;
+    private double dragAngleDeg = 0.0;
     private boolean panningCanvas = false;
     private float panLastX = 0f, panLastY = 0f;
+    // 环模板按住拖拽自由旋转状态
+    private boolean ringPressActive = false;
+    private boolean draggingRing = false;
+    private int ringAnchorAtom = -1;
+    private float ringOriginX = 0f, ringOriginY = 0f;
+    private double ringPreviewAngle = 0.0;
+    private boolean ringAngleSnapped = false;
+    private double ringAngleDeg = 0.0;
     private int hoverAtom = -1;
     private int hoverBond = -1;
 
@@ -124,8 +135,23 @@ public class MoleculeDrawCanvas {
     public int getW() { return w; }
     public int getH() { return h; }
 
+    private void resetDragState() {
+        dragStartAtom = -1;
+        draggingFromAtom = false;
+        dragAngleSnapped = false;
+        ringPressActive = false;
+        draggingRing = false;
+        ringAnchorAtom = -1;
+        ringAngleSnapped = false;
+    }
+
     public Tool getActiveTool() { return activeTool; }
-    public void setActiveTool(Tool tool) { this.activeTool = tool; }
+    public void setActiveTool(Tool tool) {
+        if (this.activeTool != tool) {
+            resetDragState();
+        }
+        this.activeTool = tool;
+    }
 
     public String getActiveElement() { return activeElement; }
     public void setActiveElement(String element) { this.activeElement = element; }
@@ -133,7 +159,18 @@ public class MoleculeDrawCanvas {
     public boolean isEmpty() { return atoms.isEmpty(); }
     public int getAtomCount() { return atoms.size(); }
 
+    public static boolean isChargeTool(Tool t) {
+        return t == Tool.CHARGE_PLUS || t == Tool.CHARGE_MINUS;
+    }
+
+    public int getNetCharge() {
+        int sum = 0;
+        for (DrawAtom a : atoms) sum += a.charge;
+        return sum;
+    }
+
     public void clear() {
+        resetDragState();
         if (!atoms.isEmpty() || !bonds.isEmpty()) {
             pushUndo();
             atoms.clear();
@@ -144,6 +181,7 @@ public class MoleculeDrawCanvas {
     }
 
     public void undo() {
+        resetDragState();
         Snapshot snap = undoStack.pollLast();
         if (snap == null) return;
         atoms.clear();
@@ -199,6 +237,7 @@ public class MoleculeDrawCanvas {
             }
         }
         OfflineGraphMatcher.aromatizeKekuleRings(g);
+        OfflineGraphMatcher.normalizePentavalentNitrogen(g);
         return g;
     }
 
@@ -230,6 +269,7 @@ public class MoleculeDrawCanvas {
         MoleculeGraph2D parsed = MoleculeGraph2D.parseCached(g2d);
         if (parsed == null || !parsed.isValid()) return;
 
+        resetDragState();
         pushUndo();
         atoms.clear();
         bonds.clear();
@@ -317,6 +357,32 @@ public class MoleculeDrawCanvas {
         int aIdx = hitAtom(fx, fy);
         int bIdx = aIdx >= 0 ? -1 : hitBond(fx, fy);
 
+        // 形式电荷工具：左键 ±1（限幅 -4..+4），右键归零且不删原子；点击空白/键直接消费
+        if (isChargeTool(activeTool)) {
+            if (aIdx >= 0) {
+                DrawAtom atom = atoms.get(aIdx);
+                if (button == 0) {
+                    int next = activeTool == Tool.CHARGE_PLUS
+                            ? Math.min(4, atom.charge + 1)
+                            : Math.max(-4, atom.charge - 1);
+                    if (next != atom.charge) {
+                        pushUndo();
+                        atom.charge = next;
+                        sanitizeAromaticState();
+                        hasDepth = false;
+                        dirty = true;
+                    }
+                } else if (button == 1 && atom.charge != 0) {
+                    pushUndo();
+                    atom.charge = 0;
+                    sanitizeAromaticState();
+                    hasDepth = false;
+                    dirty = true;
+                }
+            }
+            return true;
+        }
+
         // 右键快捷擦除
         if (button == 1 || activeTool == Tool.ERASE) {
             if (aIdx >= 0) {
@@ -329,6 +395,7 @@ public class MoleculeDrawCanvas {
             if (bIdx >= 0) {
                 pushUndo();
                 bonds.remove(bIdx);
+                sanitizeAromaticState();
                 hasDepth = false;
                 dirty = true;
                 return true;
@@ -338,20 +405,32 @@ public class MoleculeDrawCanvas {
 
         if (button != 0) return false;
 
-        // 环模板工具
+        // 环模板工具：点键直接并环；点原子或空白支持短按快捷落环 / 按住拖拽 360° 自由旋转落环
         if (isRingTool(activeTool)) {
-            pushUndo();
-            int size = ringToolSize(activeTool);
-            boolean benzene = (activeTool == Tool.RING_BENZENE);
             if (bIdx >= 0) {
+                pushUndo();
+                int size = ringToolSize(activeTool);
+                boolean benzene = (activeTool == Tool.RING_BENZENE);
                 fuseRingOnBond(bIdx, size, benzene);
-            } else if (aIdx >= 0) {
-                attachRingToAtom(aIdx, size, benzene);
-            } else {
-                placeRingAt(fx, fy, size, benzene);
+                hasDepth = false;
+                dirty = true;
+                return true;
             }
-            hasDepth = false;
-            dirty = true;
+            ringPressActive = true;
+            draggingRing = false;
+            ringAnchorAtom = aIdx;
+            if (aIdx >= 0) {
+                DrawAtom anc = atoms.get(aIdx);
+                ringOriginX = anc.x;
+                ringOriginY = anc.y;
+                ringPreviewAngle = findMostOpenAngle(aIdx, 1);
+            } else {
+                ringOriginX = fx;
+                ringOriginY = fy;
+                ringPreviewAngle = -Math.PI * 0.5;
+            }
+            ringAngleSnapped = false;
+            ringAngleDeg = 0.0;
             return true;
         }
 
@@ -362,9 +441,7 @@ public class MoleculeDrawCanvas {
             if (!atom.symbol.equals(activeElement)) {
                 pushUndo();
                 atom.symbol = activeElement;
-                if (!"C".equals(activeElement) && !"N".equals(activeElement) && !"O".equals(activeElement) && !"S".equals(activeElement)) {
-                    atom.aromatic = false;
-                }
+                sanitizeAromaticState();
                 hasDepth = false;
                 dirty = true;
                 return true;
@@ -382,18 +459,13 @@ public class MoleculeDrawCanvas {
             DrawBond b = bonds.get(bIdx);
             if (activeTool == Tool.BOND_2 || activeTool == Tool.BOND_3) {
                 int newOrd = (b.order == targetOrder) ? 1 : targetOrder;
-                if (b.order == 4) {
-                    atoms.get(b.a).aromatic = false;
-                    atoms.get(b.b).aromatic = false;
-                }
                 b.order = newOrd;
             } else if (b.order == 4) {
                 b.order = 1;
-                atoms.get(b.a).aromatic = false;
-                atoms.get(b.b).aromatic = false;
             } else {
                 b.order = (b.order % 3) + 1;
             }
+            sanitizeAromaticState();
             hasDepth = false;
             dirty = true;
             return true;
@@ -416,7 +488,29 @@ public class MoleculeDrawCanvas {
             translateAll(dx, dy);
             return true;
         }
-        if (button != 0 || dragStartAtom < 0 || dragStartAtom >= atoms.size()) return false;
+        if (button != 0) return false;
+
+        boolean freeMode = net.minecraft.client.gui.screens.Screen.hasShiftDown()
+                || net.minecraft.client.gui.screens.Screen.hasAltDown();
+        boolean gridMode = net.minecraft.client.gui.screens.Screen.hasControlDown();
+
+        // 环模板按住拖拽自由旋转
+        if (ringPressActive && isRingTool(activeTool)) {
+            float dx = (float) mx - ringOriginX;
+            float dy = (float) my - ringOriginY;
+            float dist = (float) Math.hypot(dx, dy);
+            if (dist > 6.0f) {
+                draggingRing = true;
+                double rawAngle = Math.atan2(dy, dx);
+                double[] resolved = resolveSmoothAngle(ringAnchorAtom, rawAngle, freeMode, gridMode);
+                ringPreviewAngle = resolved[0];
+                ringAngleSnapped = resolved[1] > 0.5;
+                ringAngleDeg = resolved[2];
+            }
+            return true;
+        }
+
+        if (dragStartAtom < 0 || dragStartAtom >= atoms.size()) return false;
         DrawAtom start = atoms.get(dragStartAtom);
         float dx = (float) mx - start.x;
         float dy = (float) my - start.y;
@@ -427,14 +521,25 @@ public class MoleculeDrawCanvas {
             if (snapAtom >= 0 && snapAtom != dragStartAtom) {
                 dragCurX = atoms.get(snapAtom).x;
                 dragCurY = atoms.get(snapAtom).y;
+                double snapAng = Math.atan2(dragCurY - start.y, dragCurX - start.x);
+                dragAngleSnapped = true;
+                dragAngleDeg = computeDisplayAngleDeg(dragStartAtom, snapAng);
             } else {
-                // 30° 角度吸附（不逐点 clamp，保持精确角度；松手后由 ensureFitInBounds 整体归位）
-                double angle = Math.atan2(dy, dx);
-                double snapped = Math.round(angle / (Math.PI / 6.0)) * (Math.PI / 6.0);
+                // 平滑自由旋转 + 温和化学键角磁吸（按住 Shift/Alt 纯自由；按住 Ctrl 15° 网格）
+                double rawAngle = Math.atan2(dy, dx);
+                double[] resolved = resolveSmoothAngle(dragStartAtom, rawAngle, freeMode, gridMode);
+                double angle = resolved[0];
+                dragAngleSnapped = resolved[1] > 0.5;
+                dragAngleDeg = resolved[2];
                 float curLen = effectiveBondLen();
-                float len = Math.max(curLen * 0.72f, Math.min(curLen * 1.55f, dist));
-                dragCurX = start.x + (float) Math.cos(snapped) * len;
-                dragCurY = start.y + (float) Math.sin(snapped) * len;
+                float len;
+                if (!freeMode && Math.abs(dist - curLen) <= curLen * 0.22f) {
+                    len = curLen;
+                } else {
+                    len = Math.max(curLen * 0.65f, Math.min(curLen * 1.65f, dist));
+                }
+                dragCurX = start.x + (float) Math.cos(angle) * len;
+                dragCurY = start.y + (float) Math.sin(angle) * len;
             }
         }
         return true;
@@ -445,19 +550,51 @@ public class MoleculeDrawCanvas {
             panningCanvas = false;
             return true;
         }
+        if (button == 0 && ringPressActive) {
+            int anchor = ringAnchorAtom;
+            boolean wasDrag = draggingRing;
+            float ox = ringOriginX, oy = ringOriginY;
+            double ang = ringPreviewAngle;
+            ringPressActive = false;
+            draggingRing = false;
+            ringAnchorAtom = -1;
+            ringAngleSnapped = false;
+            if (!isRingTool(activeTool)) return false;
+            pushUndo();
+            int size = ringToolSize(activeTool);
+            boolean benzene = (activeTool == Tool.RING_BENZENE);
+            if (anchor >= 0 && anchor < atoms.size()) {
+                if (wasDrag) {
+                    attachRingToAtom(anchor, size, benzene, ang);
+                } else {
+                    attachRingToAtom(anchor, size, benzene);
+                }
+            } else {
+                if (wasDrag) {
+                    placeRingAt(ox, oy, size, benzene, ang);
+                } else {
+                    placeRingAt(ox, oy, size, benzene);
+                }
+            }
+            hasDepth = false;
+            dirty = true;
+            return true;
+        }
         if (button != 0 || dragStartAtom < 0 || dragStartAtom >= atoms.size()) {
             dragStartAtom = -1;
             draggingFromAtom = false;
+            dragAngleSnapped = false;
             return false;
         }
         int sIdx = dragStartAtom;
         boolean wasDrag = draggingFromAtom;
         dragStartAtom = -1;
         draggingFromAtom = false;
+        dragAngleSnapped = false;
 
         int order = toolBondOrder(activeTool);
         if (!wasDrag) {
-            // 单击同元素原子：自动沿 sp 180° 或最空旷 120° 方向长出一个等长键 + 新原子
+            // 单击同元素原子：自动沿 sp 180° 或最空旷方向长出一个等长键 + 新原子
             pushUndo();
             double angle = findMostOpenAngle(sIdx, order);
             DrawAtom s = atoms.get(sIdx);
@@ -516,7 +653,8 @@ public class MoleculeDrawCanvas {
     private void addOrUpgradeBond(int u, int v, int order) {
         DrawBond existing = findBond(u, v);
         if (existing != null) {
-            existing.order = (existing.order % 3) + 1;
+            existing.order = (existing.order == 4) ? 1 : ((existing.order % 3) + 1);
+            sanitizeAromaticState();
         } else {
             bonds.add(new DrawBond(u, v, order));
         }
@@ -534,18 +672,85 @@ public class MoleculeDrawCanvas {
                 if (b.b > idx) b.b--;
             }
         }
+        sanitizeAromaticState();
+    }
+
+    /** 清理被编辑破坏后的孤立芳香原子与 order=4 键，避免导出非法 SMILES */
+    private void sanitizeAromaticState() {
+        int n = atoms.size();
+        if (n == 0) return;
+        List<List<Integer>> aromAdj = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) aromAdj.add(new ArrayList<>());
+        for (DrawBond b : bonds) {
+            if (b.order == 4 && b.a >= 0 && b.a < n && b.b >= 0 && b.b < n) {
+                aromAdj.get(b.a).add(b.b);
+                aromAdj.get(b.b).add(b.a);
+            }
+        }
+        List<int[]> cycles = findCanvasCycles(aromAdj, n, 5, 6);
+        Set<Long> validEdges = new HashSet<>();
+        Set<Integer> validAtoms = new HashSet<>();
+        for (int[] cycle : cycles) {
+            int m = cycle.length;
+            Set<Integer> inCycle = new HashSet<>(m * 2);
+            for (int idx : cycle) inCycle.add(idx);
+            boolean valid = true;
+            for (int idx : cycle) {
+                DrawAtom a = atoms.get(idx);
+                boolean okAtom = (m == 6)
+                        ? (("C".equals(a.symbol) && a.charge == 0)
+                            || ("N".equals(a.symbol) && (a.charge == 0 || a.charge == 1))
+                            || ("O".equals(a.symbol) && a.charge == 1))
+                        : (("C".equals(a.symbol) && (a.charge == 0 || a.charge == -1))
+                            || ("N".equals(a.symbol) && (a.charge == 0 || a.charge == 1))
+                            || ("O".equals(a.symbol) && a.charge == 0)
+                            || ("S".equals(a.symbol) && a.charge == 0));
+                if (!okAtom) {
+                    valid = false;
+                    break;
+                }
+                for (DrawBond b : bonds) {
+                    if (b.a == idx || b.b == idx) {
+                        int other = b.a == idx ? b.b : b.a;
+                        if (!inCycle.contains(other) && (b.order == 2 || b.order == 3)) {
+                            valid = false;
+                            break;
+                        }
+                    }
+                }
+                if (!valid) break;
+            }
+            if (valid) {
+                for (int i = 0; i < m; i++) {
+                    validAtoms.add(cycle[i]);
+                    validEdges.add(canvasEdgeKey(cycle[i], cycle[(i + 1) % m]));
+                }
+            }
+        }
+        for (DrawBond b : bonds) {
+            if (b.order == 4 && !validEdges.contains(canvasEdgeKey(b.a, b.b))) {
+                b.order = 1;
+            }
+        }
+        for (int i = 0; i < n; i++) {
+            atoms.get(i).aromatic = validAtoms.contains(i);
+        }
     }
 
     private void placeRingAt(float cx, float cy, int n, boolean benzene) {
+        placeRingAt(cx, cy, n, benzene, -Math.PI * 0.5);
+    }
+
+    private void placeRingAt(float cx, float cy, int n, boolean benzene, double startAngle) {
         float bondLen = effectiveBondLen();
         float r = (float) (bondLen / (2.0 * Math.sin(Math.PI / n)));
         int base = atoms.size();
         for (int i = 0; i < n; i++) {
-            double ang = -Math.PI * 0.5 + (2.0 * Math.PI * i) / n;
+            double ang = startAngle + (2.0 * Math.PI * i) / n;
             atoms.add(new DrawAtom(
                     cx + (float) Math.cos(ang) * r,
                     cy + (float) Math.sin(ang) * r,
-                    "C", benzene, 0));
+                    "C", false, 0));
         }
         for (int i = 0; i < n; i++) {
             int ord = benzene ? ((i % 2 == 0) ? 2 : 1) : 1;
@@ -555,8 +760,11 @@ public class MoleculeDrawCanvas {
     }
 
     private void attachRingToAtom(int anchorIdx, int n, boolean benzene) {
+        attachRingToAtom(anchorIdx, n, benzene, findMostOpenAngle(anchorIdx, 1));
+    }
+
+    private void attachRingToAtom(int anchorIdx, int n, boolean benzene, double dir) {
         DrawAtom anc = atoms.get(anchorIdx);
-        double dir = findMostOpenAngle(anchorIdx, 1);
         float bondLen = effectiveBondLen();
         float r = (float) (bondLen / (2.0 * Math.sin(Math.PI / n)));
         float cx = anc.x + (float) Math.cos(dir) * (bondLen + r);
@@ -568,7 +776,7 @@ public class MoleculeDrawCanvas {
             atoms.add(new DrawAtom(
                     cx + (float) Math.cos(ang) * r,
                     cy + (float) Math.sin(ang) * r,
-                    "C", benzene, 0));
+                    "C", false, 0));
         }
         for (int i = 0; i < n; i++) {
             int ord = benzene ? ((i % 2 == 0) ? 2 : 1) : 1;
@@ -621,7 +829,7 @@ public class MoleculeDrawCanvas {
             float px = cx + (float) Math.cos(ang) * rad;
             float py = cy + (float) Math.sin(ang) * rad;
             int id = atoms.size();
-            atoms.add(new DrawAtom(px, py, "C", benzene, 0));
+            atoms.add(new DrawAtom(px, py, "C", false, 0));
             int ord = benzene ? ((k % 2 == 1) ? 1 : 2) : 1;
             bonds.add(new DrawBond(prev, id, ord));
             prev = id;
@@ -675,8 +883,8 @@ public class MoleculeDrawCanvas {
 
         double bestAngle = 0.0;
         double bestMinGap = -1.0;
-        for (int k = 0; k < 24; k++) {
-            double cand = (2.0 * Math.PI * k) / 24.0 - Math.PI;
+        for (int k = 0; k < 72; k++) {
+            double cand = (2.0 * Math.PI * k) / 72.0 - Math.PI;
             double minGap = Math.PI;
             for (double ua : usedAngles) {
                 double g = Math.abs(cand - ua);
@@ -689,6 +897,85 @@ public class MoleculeDrawCanvas {
             }
         }
         return bestAngle;
+    }
+
+    /**
+     * 平滑自由旋转 + 温和化学键角磁吸：
+     * - freeMode (Shift/Alt)：纯自由 360° 连续角度，零磁吸
+     * - gridMode (Ctrl)：吸附至最近 15° 网格
+     * - 默认：优先在 ±4.5° 内温和磁吸相对化学标准角（180°/±120°/±90°/±60°），其次全局 30° 倍数；其余区间完全跟随鼠标连续平滑旋转
+     * 返回 [finalAngleRad, snappedFlag(1/0), displayDeg]
+     */
+    private double[] resolveSmoothAngle(int anchorAtomIdx, double rawAngle, boolean freeMode, boolean gridMode) {
+        double chosen = rawAngle;
+        boolean snapped = false;
+        if (freeMode) {
+            chosen = rawAngle;
+        } else if (gridMode) {
+            chosen = Math.round(rawAngle / (Math.PI / 12.0)) * (Math.PI / 12.0);
+            snapped = true;
+        } else {
+            double snapTol = Math.toRadians(4.5);
+            double bestChemAngle = rawAngle;
+            double bestChemDiff = Double.POSITIVE_INFINITY;
+            if (anchorAtomIdx >= 0 && anchorAtomIdx < atoms.size()) {
+                DrawAtom a = atoms.get(anchorAtomIdx);
+                double[] relDegs = {180.0, 120.0, -120.0, 90.0, -90.0, 60.0, -60.0};
+                for (DrawBond b : bonds) {
+                    if (b.a != anchorAtomIdx && b.b != anchorAtomIdx) continue;
+                    int o = b.a == anchorAtomIdx ? b.b : b.a;
+                    DrawAtom oa = atoms.get(o);
+                    double ua = Math.atan2(oa.y - a.y, oa.x - a.x);
+                    for (double rd : relDegs) {
+                        double cand = ua + Math.toRadians(rd);
+                        double diff = angularDiffAbs(rawAngle, cand);
+                        if (diff < bestChemDiff) {
+                            bestChemDiff = diff;
+                            bestChemAngle = cand;
+                        }
+                    }
+                }
+            }
+            if (bestChemDiff <= snapTol) {
+                chosen = bestChemAngle;
+                snapped = true;
+            } else {
+                double gridCand = Math.round(rawAngle / (Math.PI / 6.0)) * (Math.PI / 6.0);
+                if (angularDiffAbs(rawAngle, gridCand) <= snapTol) {
+                    chosen = gridCand;
+                    snapped = true;
+                }
+            }
+        }
+        double deg = computeDisplayAngleDeg(anchorAtomIdx, chosen);
+        return new double[]{chosen, snapped ? 1.0 : 0.0, deg};
+    }
+
+    private double computeDisplayAngleDeg(int anchorAtomIdx, double angleRad) {
+        if (anchorAtomIdx >= 0 && anchorAtomIdx < atoms.size()) {
+            DrawAtom a = atoms.get(anchorAtomIdx);
+            double minRel = Double.POSITIVE_INFINITY;
+            for (DrawBond b : bonds) {
+                if (b.a != anchorAtomIdx && b.b != anchorAtomIdx) continue;
+                int o = b.a == anchorAtomIdx ? b.b : b.a;
+                DrawAtom oa = atoms.get(o);
+                double ua = Math.atan2(oa.y - a.y, oa.x - a.x);
+                double diff = angularDiffAbs(angleRad, ua);
+                if (diff < minRel) minRel = diff;
+            }
+            if (minRel < Double.POSITIVE_INFINITY) {
+                return Math.round(Math.toDegrees(minRel));
+            }
+        }
+        double deg = Math.toDegrees(angleRad);
+        while (deg < 0.0) deg += 360.0;
+        while (deg >= 360.0) deg -= 360.0;
+        return Math.round(deg);
+    }
+
+    private static double angularDiffAbs(double a, double b) {
+        double d = Math.abs(a - b) % (2.0 * Math.PI);
+        return d > Math.PI ? (2.0 * Math.PI - d) : d;
     }
 
     private int hitAtom(float mx, float my) {
@@ -843,9 +1130,9 @@ public class MoleculeDrawCanvas {
             }
         }
 
-        if (atoms.isEmpty()) {
-            String hint1 = "单击空白放原子 / 苯环";
-            String hint2 = "拖拽成键 · 右键擦除";
+        if (atoms.isEmpty() && !draggingRing) {
+            String hint1 = "单击放原子/环 · 拖拽自由旋转";
+            String hint2 = "Shift纯自由 · Ctrl 15° · 右键擦";
             g.drawCenteredString(font, hint1, x + w / 2, y + h / 2 - 8, 0xFF4B6684);
             g.drawCenteredString(font, hint2, x + w / 2, y + h / 2 + 4, 0xFF3E5670);
             return;
@@ -962,11 +1249,13 @@ public class MoleculeDrawCanvas {
             float trimB = 0f;
             if (showA) {
                 int lenA = buildAtomDisplayLabel(b.a).length();
-                trimA = (lenA >= 2) ? Math.min(6.0f, len * 0.31f) : Math.min(5.0f, len * 0.27f);
+                trimA = (lenA >= 3) ? Math.min(7.5f, len * 0.35f)
+                        : ((lenA >= 2) ? Math.min(6.0f, len * 0.31f) : Math.min(5.0f, len * 0.27f));
             }
             if (showB) {
                 int lenB = buildAtomDisplayLabel(b.b).length();
-                trimB = (lenB >= 2) ? Math.min(6.0f, len * 0.31f) : Math.min(5.0f, len * 0.27f);
+                trimB = (lenB >= 3) ? Math.min(7.5f, len * 0.35f)
+                        : ((lenB >= 2) ? Math.min(6.0f, len * 0.31f) : Math.min(5.0f, len * 0.27f));
             }
             if (trimA + trimB > len * 0.62f) {
                 float s = (len * 0.62f) / (trimA + trimB);
@@ -1029,10 +1318,45 @@ public class MoleculeDrawCanvas {
             }
         }
 
-        // 拖拽预览线
+        // 拖拽画键预览线（吸附标准化学角呈亮青绿，自由连续角呈亮青）
         if (draggingFromAtom && dragStartAtom >= 0 && dragStartAtom < atoms.size()) {
             DrawAtom s = atoms.get(dragStartAtom);
-            addQuadLine(buf, mat, s.x, s.y, dragCurX, dragCurY, 1.4f, 0x5CE1FF, 190);
+            int previewCol = dragAngleSnapped ? 0x5CE6A0 : 0x5CE1FF;
+            addQuadLine(buf, mat, s.x, s.y, dragCurX, dragCurY, 1.45f, previewCol, 210);
+        }
+
+        // 拖拽环模板预览轮廓（支持 360° 自由旋转落环）
+        if (draggingRing && isRingTool(activeTool)) {
+            int n = ringToolSize(activeTool);
+            float bondLen = effectiveBondLen();
+            float r = (float) (bondLen / (2.0 * Math.sin(Math.PI / n)));
+            int previewCol = ringAngleSnapped ? 0x5CE6A0 : 0x5CE1FF;
+            float cx, cy, startAng;
+            if (ringAnchorAtom >= 0 && ringAnchorAtom < atoms.size()) {
+                DrawAtom anc = atoms.get(ringAnchorAtom);
+                cx = anc.x + (float) Math.cos(ringPreviewAngle) * (bondLen + r);
+                cy = anc.y + (float) Math.sin(ringPreviewAngle) * (bondLen + r);
+                startAng = (float) (ringPreviewAngle + Math.PI);
+                float bx = cx + (float) Math.cos(startAng) * r;
+                float by = cy + (float) Math.sin(startAng) * r;
+                addQuadLine(buf, mat, anc.x, anc.y, bx, by, 1.35f, previewCol, 195);
+            } else {
+                cx = ringOriginX;
+                cy = ringOriginY;
+                startAng = (float) ringPreviewAngle;
+            }
+            for (int i = 0; i < n; i++) {
+                double a0 = startAng + (2.0 * Math.PI * i) / n;
+                double a1 = startAng + (2.0 * Math.PI * (i + 1)) / n;
+                float x0 = cx + (float) Math.cos(a0) * r;
+                float y0 = cy + (float) Math.sin(a0) * r;
+                float x1 = cx + (float) Math.cos(a1) * r;
+                float y1 = cy + (float) Math.sin(a1) * r;
+                addQuadLine(buf, mat, x0, y0, x1, y1, 1.35f, previewCol, 185);
+            }
+            if (activeTool == Tool.RING_BENZENE) {
+                addCircleOutline(buf, mat, cx, cy, r * 0.62f, 1.0f, previewCol, 20);
+            }
         }
 
         // 悬停高亮圈与超价红圈
@@ -1041,8 +1365,9 @@ public class MoleculeDrawCanvas {
             if (badValenceAtoms.contains(i)) {
                 addCircleOutline(buf, mat, a.x, a.y, 7.2f, 1.4f, 0xFF4D4D, 16);
             }
-            if (i == hoverAtom || i == dragStartAtom) {
-                addCircleOutline(buf, mat, a.x, a.y, 6.2f, 1.2f, 0x5CE1FF, 16);
+            if (i == hoverAtom || i == dragStartAtom || (draggingRing && i == ringAnchorAtom)) {
+                int hoverCol = (i == hoverAtom && activeTool == Tool.CHARGE_PLUS) ? 0xFF7B6B : 0x5CE1FF;
+                addCircleOutline(buf, mat, a.x, a.y, 6.2f, 1.2f, hoverCol, 16);
             }
         }
 
@@ -1063,6 +1388,41 @@ public class MoleculeDrawCanvas {
             pose.scale(labelScale, labelScale, 1.0f);
             g.drawString(font, label, Math.round(-lw * 0.5f), Math.round(-font.lineHeight * 0.5f + 0.5f),
                     0xFF000000 | elementColor(a.symbol), true);
+            pose.popPose();
+        }
+
+        // 3. 拖拽时绘制轻量角度读数提示
+        if (draggingFromAtom && dragStartAtom >= 0 && dragStartAtom < atoms.size()) {
+            String angText = ((int) Math.round(dragAngleDeg)) + "°";
+            int angCol = dragAngleSnapped ? 0xFF5CE6A0 : 0xFF5CE1FF;
+            float tx = Math.max(x + 4, Math.min(x + w - 26, dragCurX + 7));
+            float ty = Math.max(y + 4, Math.min(y + h - 10, dragCurY - 8));
+            pose.pushPose();
+            pose.translate(tx, ty, 0.0f);
+            pose.scale(0.72f, 0.72f, 1.0f);
+            g.drawString(font, angText, 0, 0, angCol, true);
+            pose.popPose();
+        } else if (draggingRing) {
+            String angText = ((int) Math.round(ringAngleDeg)) + "°";
+            int angCol = ringAngleSnapped ? 0xFF5CE6A0 : 0xFF5CE1FF;
+            float tx = Math.max(x + 4, Math.min(x + w - 26, ringOriginX + 7));
+            float ty = Math.max(y + 4, Math.min(y + h - 10, ringOriginY - 12));
+            pose.pushPose();
+            pose.translate(tx, ty, 0.0f);
+            pose.scale(0.72f, 0.72f, 1.0f);
+            g.drawString(font, angText, 0, 0, angCol, true);
+            pose.popPose();
+        }
+
+        // 4. 电荷工具激活时在左上角提示交互方式
+        if (!atoms.isEmpty() && isChargeTool(activeTool)) {
+            String tip = activeTool == Tool.CHARGE_PLUS
+                    ? "§c正电荷(+) §7左键+1 · 右键归零"
+                    : "§b负电荷(-) §7左键-1 · 右键归零";
+            pose.pushPose();
+            pose.translate(x + 4, y + 4, 0.0f);
+            pose.scale(0.72f, 0.72f, 1.0f);
+            g.drawString(font, tip, 0, 0, 0xFFFFFFFF, true);
             pose.popPose();
         }
 
@@ -1101,22 +1461,15 @@ public class MoleculeDrawCanvas {
         if ("C".equals(a.symbol) && a.charge == 0 && deg == 2 && dblCnt == 2) {
             return "C";
         }
-        int stdVal = switch (a.symbol) {
-            case "C", "Si" -> 4;
-            case "N", "P", "B" -> 3;
-            case "O", "S" -> 2;
-            case "F", "Cl", "Br", "I", "H" -> 1;
-            default -> 0;
-        };
-        if ("N".equals(a.symbol) && a.charge > 0) stdVal = 4;
-        else if ("O".equals(a.symbol) && a.charge > 0) stdVal = 3;
-        else if ("O".equals(a.symbol) && a.charge < 0) stdVal = 1;
-        else if ("B".equals(a.symbol) && a.charge < 0) stdVal = 4;
-        else if ("C".equals(a.symbol) && a.charge != 0) stdVal = 3;
+        int stdVal = PureJavaSmilesLayout.defaultValenceForCharge(a.symbol, a.charge);
         int hCount = Math.max(0, stdVal - (int) Math.ceil(orderSum - 1e-6));
         String chargeSup = MoleculeGraph2D.formatChargeSuperscript(a.charge);
-        if (hCount <= 0 || "F".equals(a.symbol) || "Cl".equals(a.symbol) || "Br".equals(a.symbol) || "I".equals(a.symbol)) {
+        if (hCount <= 0) {
             return a.symbol + chargeSup;
+        }
+        if (deg == 0 && a.charge == 0 && hCount == 1
+                && ("F".equals(a.symbol) || "Cl".equals(a.symbol) || "Br".equals(a.symbol) || "I".equals(a.symbol))) {
+            return "H" + a.symbol;
         }
         return (hCount == 1 ? (a.symbol + "H") : (a.symbol + "H" + hCount)) + chargeSup;
     }

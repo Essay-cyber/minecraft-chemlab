@@ -129,5 +129,6 @@
   "block.chemlab.autoclave": "316L High-Pressure Autoclave",
   "item.chemlab.autoclave": "316L High-Pressure Autoclave",
   "block.chemlab.photochem_lamp": "Photochemical Reactor Lamp (UV/LED)",
-  "item.chemlab.photochem_lamp": "Photochemical Reactor Lamp (UV/LED)"
+  "item.chemlab.photochem_lamp": "Photochemical Reactor Lamp (UV/LED)",
+  "block.chemlab.retrosynthesis_workstation": "Retrosynthesis Analysis Workstation"
 }

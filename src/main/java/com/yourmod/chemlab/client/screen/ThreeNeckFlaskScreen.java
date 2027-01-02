@@ -10,7 +10,9 @@ import com.yourmod.chemlab.block.entity.ThreeNeckFlaskBlockEntity.SideAttachment
 import com.yourmod.chemlab.core.model.ILabHeatSource;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import com.yourmod.chemlab.core.chemistry.EnergeticHazardHelper;
+import com.yourmod.chemlab.core.chemistry.ReactorPhaseModel;
 import com.yourmod.chemlab.core.chemistry.RealisticSynthesisManager;
+import com.yourmod.chemlab.core.chemistry.SolubilityHelper;
 import com.yourmod.chemlab.core.chemistry.UnstableSpeciesHelper;
 import com.yourmod.chemlab.core.db.ChemDatabase;
 import com.yourmod.chemlab.core.model.ChemModels.CompoundInfo;
@@ -277,14 +279,49 @@ public class ThreeNeckFlaskScreen extends AbstractContainerScreen<ThreeNeckFlask
             g.renderOutline(x + 50, y + 31, 14, 15, 0xFF7DD8F8);
         }
 
-        // 主球体 + 液面
+        // 主球体四相真实剖面渲染：固相堆积 + 单/双液相分层（含分液界面线） + 顶空气相雾化
         g.fill(bx, by, bx + bw, by + bh, 0xFF16202C);
         g.renderOutline(bx, by, bw, bh, 0xFF8DB8DB);
-        double totalMol = flask.getMixture().getTotalMoles();
-        if (totalMol > Mixture.EPSILON_MOLES) {
-            int lh = (int) Math.round((bh - 4) * Math.max(0.12, Math.min(0.9, totalMol / 4.0)));
-            g.fill(bx + 2, by + bh - 2 - lh, bx + bw - 2, by + bh - 2,
-                    0xCC000000 | (flask.getCachedLiquidColor() & 0xFFFFFF));
+        ReactorPhaseModel.PhaseSnapshot snap = flask.getPhaseSnapshot();
+        int il = bx + 2, ir = bx + bw - 2, ib = by + bh - 2, ih = bh - 4;
+        int curTop = ib;
+        if (snap.hasSolid()) {
+            double sFrac = Math.max(0.10, Math.min(0.45, snap.solidMoles() / 3.0));
+            int sH = Math.max(3, (int) Math.round(ih * sFrac));
+            g.fill(il, ib - sH, ir, ib, 0xF0000000 | (snap.solidColorRgb() & 0x00FFFFFF));
+            for (int px = il + 3; px < ir - 2; px += 6) {
+                g.fill(px, ib - Math.max(2, sH - 2), px + 2, ib - Math.max(1, sH - 3), 0x80FFFFFF);
+            }
+            curTop = ib - sH;
+        }
+        if (snap.hasLiquid() && curTop > by + 4) {
+            int availH = curTop - (by + 3);
+            double lFrac = Math.max(0.14, Math.min(0.90, snap.liquidMoles() / 3.5));
+            int totalLiqH = Math.max(4, Math.min(availH, (int) Math.round(ih * lFrac)));
+            if (snap.twoLiquidPhases()) {
+                double lowMol = snap.lowerLiquidMoles(), upMol = snap.upperLiquidMoles();
+                int lowH = Math.max(2, Math.min(totalLiqH - 2, (int) Math.round(totalLiqH * (lowMol / Math.max(1e-6, lowMol + upMol)))));
+                int upH = Math.max(2, totalLiqH - lowH);
+                g.fill(il, curTop - lowH, ir, curTop, 0xD0000000 | (snap.lowerLiquidColorRgb() & 0x00FFFFFF));
+                g.fill(il, curTop - lowH - 1, ir, curTop - lowH, 0xAAEAF6FF);
+                g.fill(il, curTop - lowH - upH, ir, curTop - lowH - 1, 0xC4000000 | (snap.upperLiquidColorRgb() & 0x00FFFFFF));
+                curTop = curTop - lowH - upH;
+            } else {
+                int lRgb = (snap.aqueousMoles() >= snap.organicMoles() ? snap.aqueousColorRgb() : snap.organicColorRgb()) & 0x00FFFFFF;
+                g.fill(il, curTop - totalLiqH, ir, curTop, 0xCC000000 | lRgb);
+                curTop -= totalLiqH;
+            }
+        }
+        if (snap.hasGas() && curTop > by + 2) {
+            int gRgb = snap.gasColorRgb() & 0x00FFFFFF;
+            boolean coloredGas = gRgb != 0xDDEEFF && gRgb != 0xFFFFFF;
+            g.fill(il, by + 2, ir, curTop, (coloredGas ? 0x55000000 : 0x24000000) | gRgb);
+            long t = System.currentTimeMillis() / 320L;
+            for (int i = 0; i < 4; i++) {
+                int gx = il + 4 + ((i * 11 + (int) t) % Math.max(1, (ir - il - 8)));
+                int gy = by + 4 + ((i * 7 + (int) (t / 2)) % Math.max(1, (curTop - by - 6)));
+                g.fill(gx, gy, gx + 1, gy + 1, 0x99FFFFFF);
+            }
         }
 
         // 组分颜色块
@@ -350,7 +387,7 @@ public class ThreeNeckFlaskScreen extends AbstractContainerScreen<ThreeNeckFlask
         } else if (flask.hasDroppingFunnel()) {
             g.drawString(font, String.format("滴液: %.2fmol", flask.getDropperMixture().getTotalMoles()), 15, 128, 0xFF7CDCF8, false);
         } else {
-            g.drawString(font, String.format("总量: %.2fmol", mix.getTotalMoles()), 15, 128, 0xFFB8E994, false);
+            g.drawString(font, String.format("总量:%.2f·%s", mix.getTotalMoles(), flask.getPhaseSnapshot().phaseSummaryBadgeZh()), 15, 128, 0xFFB8E994, false);
         }
 
         StirBarShape bar = flask.getStirBarShape();
@@ -427,7 +464,11 @@ public class ThreeNeckFlaskScreen extends AbstractContainerScreen<ThreeNeckFlask
             }
             String molPart = String.format("%.2fmol", e.getValue());
             int rowY = 92 + row * 15;
-            g.drawString(font, trimText(namePart, 108), 124, rowY, nameCol, false);
+            ReactorPhaseModel.SpeciesPhaseDistribution dist = flask.getPhaseSnapshot().species().get(e.getKey());
+            if (dist != null) {
+                g.drawString(font, dist.primaryPhase().getBadgeZh(), 123, rowY, dist.primaryPhase().getColorArgb(), false);
+            }
+            g.drawString(font, trimText(namePart, 96), 133, rowY, nameCol, false);
             g.drawString(font, molPart, 272 - font.width(molPart), rowY, 0xFFAEEB8F, false);
         }
     }
@@ -435,10 +476,22 @@ public class ThreeNeckFlaskScreen extends AbstractContainerScreen<ThreeNeckFlask
     private void renderSpeciesHoverTooltip(GuiGraphics g, int mouseX, int mouseY) {
         ThreeNeckFlaskBlockEntity flask = menu.getBlockEntity();
         if (flask == null) return;
-        if (mouseX>=leftPos+104 && mouseX<=leftPos+274 && mouseY>=topPos+27 && mouseY<=topPos+46) {
+        if (mouseX>=leftPos+110 && mouseX<=leftPos+274 && mouseY>=topPos+27 && mouseY<=topPos+46) {
             List<Component> processes=new ArrayList<>();
             if (!flask.getVaporStatus().isBlank()) processes.add(Component.literal("物理过程 · "+flask.getVaporStatus()));
+            if (!flask.getPhaseKineticsHint().isBlank()) processes.add(Component.literal("传质状态 · "+flask.getPhaseKineticsHint()).withStyle(net.minecraft.ChatFormatting.YELLOW));
             for (String name : flask.getProcessNames()) processes.add(Component.literal("• "+name));
+            double eqK = flask.getSyncedEquilibriumK();
+            if (eqK > 0.0 && Double.isFinite(eqK)) {
+                processes.add(Component.literal("热力学平衡 · " + com.yourmod.chemlab.core.chemistry.ReactionEquilibrium
+                        .formatEquilibriumSummaryZh(eqK, flask.getSyncedQuotientQ()))
+                        .withStyle(net.minecraft.ChatFormatting.AQUA));
+            }
+            String eqHintTip = flask.getEquilibriumHint();
+            if (eqHintTip != null && !eqHintTip.isBlank()) {
+                processes.add(Component.literal((flask.isEquilibriumReached() ? "勒夏特列提示 · " : "条件提示 · ") + eqHintTip)
+                        .withStyle(flask.isEquilibriumReached() ? net.minecraft.ChatFormatting.AQUA : net.minecraft.ChatFormatting.GOLD));
+            }
             if (!processes.isEmpty()) {
                 g.renderComponentTooltip(font,processes,mouseX,mouseY);
                 return;
@@ -490,6 +543,25 @@ public class ThreeNeckFlaskScreen extends AbstractContainerScreen<ThreeNeckFlask
                     tips.add(Component.literal(info.nameZh() + " (" + info.formula() + ")"));
                     tips.add(Component.literal("SMILES: " + smiles));
                     tips.add(Component.literal(String.format("物质的量: %.4f mol | logP: %.2f", mol, info.logP())));
+                    ReactorPhaseModel.SpeciesPhaseDistribution dist = flask.getPhaseSnapshot().species().get(smiles);
+                    if (dist != null) {
+                        tips.add(Component.literal("四相分布: " + dist.formatDistributionZh())
+                                .withStyle(net.minecraft.ChatFormatting.AQUA));
+                    } else {
+                        SolubilityHelper.MixturePhaseSummary phaseSum = SolubilityHelper.analyze(
+                                flask.getMixture(), flask.getSpeciesDissolutionView());
+                        for (SolubilityHelper.SpeciesPhase sp : phaseSum.species()) {
+                            if (smiles.equals(sp.smiles()) && sp.state() != SolubilityHelper.PhaseState.LIQUID_OR_GAS) {
+                                tips.add(Component.literal("相态: " + sp.state().getLabelZh())
+                                        .withStyle(sp.state() == SolubilityHelper.PhaseState.DISSOLVED
+                                                ? net.minecraft.ChatFormatting.AQUA
+                                                : (sp.state() == SolubilityHelper.PhaseState.DISSOLVING
+                                                        ? net.minecraft.ChatFormatting.YELLOW
+                                                        : net.minecraft.ChatFormatting.GRAY)));
+                                break;
+                            }
+                        }
+                    }
                     if (info.isIonicSalt()) tips.add(Component.literal("离子盐 · 不作为挥发性组分"));
                     else if (UnstableSpeciesHelper.isNonIsolable(smiles)) tips.add(Component.literal("瞬态/不稳定物种 · 不可蒸馏或装瓶分离").withStyle(net.minecraft.ChatFormatting.GOLD));
                     else tips.add(Component.literal(String.format("常压沸点: %.1f°C | 当前压强沸点: %.1f°C",

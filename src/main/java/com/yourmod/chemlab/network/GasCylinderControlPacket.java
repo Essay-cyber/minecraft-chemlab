@@ -50,6 +50,7 @@ public class GasCylinderControlPacket {
         ctx.enqueueWork(() -> {
             ServerPlayer player = ctx.getSender();
             if (player == null) return;
+            if (!player.level().isLoaded(msg.pos)) return;
             if (player.distanceToSqr(msg.pos.getX() + 0.5, msg.pos.getY() + 1.0, msg.pos.getZ() + 0.5) > 81.0) return;
             if (!(player.level().getBlockEntity(msg.pos) instanceof GasCylinderBlockEntity cylinder)) return;
 

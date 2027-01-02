@@ -6,6 +6,7 @@ import com.mojang.math.Axis;
 import com.yourmod.chemlab.ChemLabMod;
 import com.yourmod.chemlab.block.ReactionFlaskBlock;
 import com.yourmod.chemlab.block.entity.ReactionFlaskBlockEntity;
+import com.yourmod.chemlab.core.chemistry.ReactorPhaseModel;
 import com.yourmod.chemlab.core.model.CondenserType;
 import com.yourmod.chemlab.core.model.FlaskMount;
 import com.yourmod.chemlab.core.model.Mixture;
@@ -432,22 +433,68 @@ public class ReactionFlaskRenderer implements BlockEntityRenderer<ReactionFlaskB
             poseStack.popPose();
         }
 
-        // 2. 渲染随摩尔数升降、随组分混色的半透明液面（后渲染确保透视看到瓶底搅拌子）
+        // 2. 真实四相 3D 渲染：瓶底固相堆积 + 单/双液相分层 + 顶空气雾（纯气体不再渲染液柱）
         if (hasLiquid) {
-            float fillRatio = (float) Math.max(0.16, Math.min(0.92, totalMoles / 4.0));
-            float liquidHeight = (5.1f / 16.0f) * fillRatio;
-
-            int rgb = be.getCachedLiquidColor();
-            float r = ((rgb >> 16) & 0xFF) / 255.0f;
-            float g = ((rgb >> 8) & 0xFF) / 255.0f;
-            float b = (rgb & 0xFF) / 255.0f;
-
+            ReactorPhaseModel.PhaseSnapshot snap = be.getPhaseSnapshot();
             VertexConsumer translucent = bufferSource.getBuffer(RenderType.entityTranslucent(WHITE_TEX));
             float inset = 3.55f / 16.0f;
-            drawBox(poseStack, translucent,
-                    inset, baseY, inset,
-                    1.0f - inset, baseY + liquidHeight, 1.0f - inset,
-                    r, g, b, 0.72f, packedLight);
+            float maxH = 5.1f / 16.0f;
+            float curY = baseY;
+
+            if (snap.hasSolid()) {
+                float sFrac = (float) Math.max(0.10, Math.min(0.45, snap.solidMoles() / 3.0));
+                float sH = maxH * sFrac;
+                int sRgb = snap.solidColorRgb();
+                drawBox(poseStack, translucent,
+                        inset + 0.01f, curY, inset + 0.01f,
+                        1.0f - inset - 0.01f, curY + sH, 1.0f - inset - 0.01f,
+                        ((sRgb >> 16) & 0xFF) / 255.0f, ((sRgb >> 8) & 0xFF) / 255.0f, (sRgb & 0xFF) / 255.0f,
+                        0.96f, packedLight);
+                curY += sH;
+            }
+
+            if (snap.hasLiquid()) {
+                float availH = Math.max(0.02f, (baseY + maxH) - curY);
+                float lFrac = (float) Math.max(0.16, Math.min(0.92, snap.liquidMoles() / 3.5));
+                float totalLiqH = Math.min(availH, maxH * lFrac);
+                if (snap.twoLiquidPhases()) {
+                    double lowMol = snap.lowerLiquidMoles(), upMol = snap.upperLiquidMoles();
+                    float lowRatio = (float) (lowMol / Math.max(1e-6, lowMol + upMol));
+                    float lowH = Math.max(0.015f, Math.min(totalLiqH - 0.015f, totalLiqH * lowRatio));
+                    float upH = Math.max(0.015f, totalLiqH - lowH);
+                    int lowRgb = snap.lowerLiquidColorRgb();
+                    int upRgb = snap.upperLiquidColorRgb();
+                    drawBox(poseStack, translucent,
+                            inset, curY, inset,
+                            1.0f - inset, curY + lowH, 1.0f - inset,
+                            ((lowRgb >> 16) & 0xFF) / 255.0f, ((lowRgb >> 8) & 0xFF) / 255.0f, (lowRgb & 0xFF) / 255.0f,
+                            0.76f, packedLight);
+                    drawBox(poseStack, translucent,
+                            inset, curY + lowH, inset,
+                            1.0f - inset, curY + lowH + upH, 1.0f - inset,
+                            ((upRgb >> 16) & 0xFF) / 255.0f, ((upRgb >> 8) & 0xFF) / 255.0f, (upRgb & 0xFF) / 255.0f,
+                            0.66f, packedLight);
+                    curY += lowH + upH;
+                } else {
+                    int rgb = snap.aqueousMoles() >= snap.organicMoles() ? snap.aqueousColorRgb() : snap.organicColorRgb();
+                    drawBox(poseStack, translucent,
+                            inset, curY, inset,
+                            1.0f - inset, curY + totalLiqH, 1.0f - inset,
+                            ((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f,
+                            0.72f, packedLight);
+                    curY += totalLiqH;
+                }
+            }
+
+            if (snap.hasGas() && !snap.hasLiquid() && !snap.hasSolid()) {
+                int gRgb = snap.gasColorRgb() & 0x00FFFFFF;
+                boolean coloredGas = gRgb != 0xDDEEFF && gRgb != 0xFFFFFF;
+                drawBox(poseStack, translucent,
+                        inset, baseY, inset,
+                        1.0f - inset, baseY + maxH * 0.85f, 1.0f - inset,
+                        ((gRgb >> 16) & 0xFF) / 255.0f, ((gRgb >> 8) & 0xFF) / 255.0f, (gRgb & 0xFF) / 255.0f,
+                        coloredGas ? 0.30f : 0.10f, packedLight);
+            }
         }
     }
 

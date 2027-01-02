@@ -74,8 +74,12 @@ public class DesiccatorBlockEntity extends BlockEntity implements ITubingTarget 
 
     @Override
     public void validateTubingLinks() {
-        if (level == null || vacuumPumpPos == null) return;
-        if (!ITubingTarget.isVacuumSource(level, vacuumPumpPos) || !ITubingTarget.isWithinRange(worldPosition, vacuumPumpPos)) {
+        if (level == null || level.isClientSide || vacuumPumpPos == null) return;
+        if (!ITubingTarget.isWithinRange(worldPosition, vacuumPumpPos)) {
+            vacuumPumpPos = null;
+            vacuumPressurePa = Mixture.ATM_PRESSURE_PA;
+            sync();
+        } else if (level.isLoaded(vacuumPumpPos) && !ITubingTarget.isVacuumSource(level, vacuumPumpPos)) {
             vacuumPumpPos = null;
             vacuumPressurePa = Mixture.ATM_PRESSURE_PA;
             sync();

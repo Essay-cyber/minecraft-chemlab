@@ -110,7 +110,13 @@ public final class RealisticSynthesisManager {
             Map.entry("[Cl][Sn][Cl]", "Cl[Sn]Cl"),
             Map.entry("[Cl][Zn][Cl]", "Cl[Zn]Cl"),
             Map.entry("[O]=[Mn]=[O]", "O=[Mn]=O"),
-            Map.entry("[O]=[Cr](=[O])=[O]", "[O]=[Cr](=[O])=[O]")
+            Map.entry("[O]=[Cr](=[O])=[O]", "[O]=[Cr](=[O])=[O]"),
+            Map.entry("CCC(=O)C", "CCC(C)=O"),
+            Map.entry("Cc1[nH]c2ccccc2c1", "Cc1cc2ccccc2[nH]1"),
+            Map.entry("O=C(N=[N+]=[N-])c1ccccc1", "[N-]=[N+]=NC(=O)c1ccccc1"),
+            Map.entry("O=C1CCC=C1", "O=C1C=CCC1"),
+            Map.entry("O=C1CCCC=C1", "O=C1C=CCCC1"),
+            Map.entry("O=C1c2ccccc2C(=O)c2ccccc12", "O=C1c2ccccc2C(=O)c2ccccc21")
     );
 
     /** 多离子盐片段别名 → 规范化片段 */

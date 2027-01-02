@@ -2,6 +2,7 @@ package com.yourmod.chemlab.core.chemistry;
 
 import com.yourmod.chemlab.core.db.ChemDatabase;
 import com.yourmod.chemlab.core.model.ChemModels.CompoundInfo;
+import com.yourmod.chemlab.core.model.ChemPhysics;
 import com.yourmod.chemlab.core.model.Mixture;
 
 import java.util.ArrayList;
@@ -50,18 +51,42 @@ public final class SolubilityHelper {
             "Brc1ccccc1", "Ic1ccccc1", "CCc1ccccc1"
     );
 
-    /** 常温下视为液相的浓酸/常见水溶液/近室温低熔液体（避免被误判为瓶底未溶沉淀） */
-    private static final Set<String> ALWAYS_LIQUID_MEDIA = Set.of(
-            "O", "O=S(=O)(O)O", "Cl", "Br", "I", "O=[N+]([O-])O",
+    /** 商业水溶液/气体酸碱试剂介质（≥ -10°C 视为液相介质，避免被误判为瓶底未溶沉淀） */
+    static final Set<String> AQUEOUS_ACID_OR_GAS_MEDIA = Set.of(
+            "O=S(=O)(O)O", "Cl", "Br", "I", "O=[N+]([O-])O",
             "[O-][Cl+3]([O-])([O-])O", "O=S(=O)(O)C(F)(F)F", "O=P(O)(O)O",
-            "OO", "N", "NN", "NO", "C=O", "CNC", "CN",
+            "OO", "N", "NN", "NO", "C=O", "CNC", "CN"
+    );
+
+    /** 常温本身为液态的浓酸/过氧化物/肼介质（在 isLiquidSolventAt 中跳过低温气体沸点拦截） */
+    static final Set<String> LIQUID_ACID_OR_BASE_MEDIA = Set.of(
+            "O=S(=O)(O)O", "O=[N+]([O-])O", "[O-][Cl+3]([O-])([O-])O",
+            "O=S(=O)(O)C(F)(F)F", "O=P(O)(O)O", "OO", "NN"
+    );
+
+    /** 近室温低熔液体（仅 ≥ 20°C 视为液态；降温至冰浴时可正常凝固） */
+    private static final Set<String> NEAR_ROOM_TEMP_LIQUIDS = Set.of(
             "CC(C)(C)O", "OC1CCCCC1"
+    );
+
+    /** 无论高压釜压强多高，均不作为液态溶解溶剂的永久气体 */
+    static final Set<String> PERMANENT_GASES = Set.of(
+            "[H][H]", "N#N", "[Ar]", "O=O", "[C-]#[O+]", "O=C=O",
+            "C", "C=C", "C#C", "CC", "ClCl", "FF", "S", "O=S=O",
+            "[N-]=[N+]=O", "[N]=O", "O=[N+][O-]", "B.B"
+    );
+
+    /** 气体酸碱/水溶液溶质（溶于水时属于溶质而非有机溶剂） */
+    static final Set<String> AQUEOUS_GAS_SOLUTES = Set.of(
+            "Cl", "Br", "I", "N", "NN", "NO", "C=O", "CNC", "CN"
     );
 
     /** 典型难溶于水及常规有机溶剂的无机沉淀、金属单质、氧化物与高晶格难溶聚合物 */
     private static final Set<String> UNIVERSALLY_INSOLUBLE = Set.of(
             "[Ca+2].O=C([O-])[O-]",                         // CaCO3
             "[Ag+].[Cl-]",                                  // AgCl
+            "[Ag+].[Br-]",                                  // AgBr
+            "[Ag+].[I-]",                                   // AgI
             "[Cu+2].[O-2]",                                 // CuO
             "[Cu+].[Cu+].[O-2]",                            // Cu2O
             "[Cu+2].[OH-].[OH-]",                           // Cu(OH)2
@@ -72,16 +97,31 @@ public final class SolubilityHelper {
             "[Ag+].[Ag+].[O-2]",                            // Ag2O
             "[Fe+2].[S-2]",                                 // FeS
             "[Mg+2].[O-2]",                                 // MgO
+            "[O]=[Ti]=[O]",                                 // TiO2
+            "[O]=[Zn]",                                     // ZnO
+            "[F][Al]([F])[F]",                              // AlF3
+            "[Al+3].[Li+].[O-2].[O-2]",                     // 铝酸锂
+            "[Br-].[OH-].[Zn+2]",                           // 碱式溴化锌
+            "O=C([O-])C(=O)[O-].[Ca+2]",                    // 草酸钙
+            "O=S(=O)([O-])[O-].[Ca+2]",                     // 硫酸钙
             "[OH][Al]([OH])[OH]", "O[Al](O)O",              // Al(OH)3 白色絮状沉淀（兼容 DB 主键与旧写法）
-            "[Fe]", "[Cu]", "[Zn]", "[Al]", "[Ag]", "[Mg]", // 常见难溶金属单质
+            "[Fe]", "[Cu]", "[Zn]", "[Al]", "[Ag]", "[Mg]", "[Se]", // 常见难溶金属/类金属单质
             "O=C(O)c1ccc(C(=O)O)cc1",                       // 对苯二甲酸（极难溶于所有常规溶剂）
-            "O=C(O)CCCCC(=O)NCCCCCCNC(=O)CCCCC(=O)O"        // 尼龙-6,6 寡聚体
+            "O=C(O)CCCCC(=O)NCCCCCCNC(=O)CCCCC(=O)O",       // 尼龙-6,6 寡聚体
+            "O=C(NC1CCCCC1)NC1CCCCC1"                       // 二环己基脲 (DCU 副产物)
     );
 
+    /** 三档水相溶解度温度曲线 */
+    private enum WaterTempCurve {
+        NORMAL,   // 绝大多数有机固体与 KNO3/K2Cr2O7/硼酸/季戊四醇：低温显著析晶、高温大幅增溶
+        FLAT,     // NaCl/KCl/Na2SO4/NaBr/KBr/NaHCO3 等：温度变化温和
+        INVERSE   // Ca(OH)2、Li2CO3 等逆溶解度：升温溶解度反而下降
+    }
+
     /** 四档溶剂基准溶解度配置 (mol 溶质 / mol 溶剂 @ 25°C) */
-    private record SolProfile(double water, double protic, double aprotic, double nonpolar, boolean inverseTempWater) {
+    private record SolProfile(double water, double protic, double aprotic, double nonpolar, WaterTempCurve waterCurve) {
         SolProfile(double water, double protic, double aprotic, double nonpolar) {
-            this(water, protic, aprotic, nonpolar, false);
+            this(water, protic, aprotic, nonpolar, WaterTempCurve.NORMAL);
         }
     }
 
@@ -102,7 +142,13 @@ public final class SolubilityHelper {
             Map.entry("O=C(O)CC(=O)O", new SolProfile(0.24, 0.20, 0.09, 0.0)),            // 丙二酸：易溶水/醇，略溶丙酮，不溶非极性
 
             // ---- 钙盐与特殊无机碱/盐（严格遵循真实溶解度）----
-            Map.entry("[Ca+2].[OH-].[OH-]", new SolProfile(0.0005, 0.0, 0.0, 0.0, true)), // 氢氧化钙：水中极微溶且升温溶解度降低，完全不溶于丙酮等有机溶剂
+            Map.entry("[Ca+2].[OH-].[OH-]", new SolProfile(0.0005, 0.0, 0.0, 0.0, WaterTempCurve.INVERSE)), // 氢氧化钙：水中极微溶且升温溶解度降低，完全不溶于丙酮等有机溶剂
+            Map.entry("O=C([O-])[O-].[Li+].[Li+]", new SolProfile(0.003, 0.0, 0.0, 0.0, WaterTempCurve.INVERSE)), // 碳酸锂：水微溶且升温溶解度下降
+            Map.entry("O=C([O-])O.[Na+]", new SolProfile(0.021, 0.0, 0.0, 0.0, WaterTempCurve.FLAT)),     // NaHCO3：冷水溶解度较低
+            Map.entry("O=C([O-])O.[K+]", new SolProfile(0.065, 0.0, 0.0, 0.0)),                           // KHCO3
+            Map.entry("O=C([O-])[O-].[K+].[K+]", new SolProfile(0.15, 0.004, 0.008, 0.0, WaterTempCurve.FLAT)), // K2CO3
+            Map.entry("O=C([O-])[O-].[Na+].[Na+]", new SolProfile(0.055, 0.0, 0.0, 0.0)),                 // Na2CO3
+            Map.entry("O=[N+]([O-])[O-].[K+]", new SolProfile(0.068, 0.001, 0.0, 0.0, WaterTempCurve.NORMAL)), // KNO3：经典热水重结晶无机盐
             Map.entry("O=C[O-].O=C[O-].[Ca+2]", new SolProfile(0.024, 0.0, 0.0, 0.0)),    // 甲酸钙：溶于水，完全不溶于丙酮/乙醇/非极性有机溶剂
             Map.entry("O=C[O-].[Na+]", new SolProfile(0.26, 0.02, 0.0, 0.0)),             // 甲酸钠：易溶水，不溶丙酮/非极性
             Map.entry("O=C[O-].[K+]", new SolProfile(0.55, 0.06, 0.0, 0.0)),              // 甲酸钾：极易溶水，不溶丙酮/非极性
@@ -148,14 +194,14 @@ public final class SolubilityHelper {
             Map.entry("[Br-].[Cl-].[Mg+2]", new SolProfile(0.24, 0.08, 0.0, 0.0)),        // 氯化溴化镁：易溶水，不溶非极性溶剂
             Map.entry("[Cl-].[Li+]", new SolProfile(0.32, 0.14, 0.04, 0.0)),              // 氯化锂：极易溶水/醇
             Map.entry("[Br-].[Li+]", new SolProfile(0.36, 0.16, 0.08, 0.0)),              // 溴化锂：极易溶水/醇/略溶丙酮
-            Map.entry("[Cl-].[Na+]", new SolProfile(0.11, 0.001, 0.0, 0.0)),              // NaCl：溶于水，几乎不溶于丙酮（驱动 Finkelstein 沉淀右移！）
-            Map.entry("[Br-].[Na+]", new SolProfile(0.16, 0.015, 0.002, 0.0)),            // NaBr：溶于水，极难溶丙酮
-            Map.entry("[Br-].[K+]", new SolProfile(0.10, 0.005, 0.0, 0.0)),               // KBr：溶于水，不溶丙酮/非极性
-            Map.entry("[Cl-].[K+]", new SolProfile(0.08, 0.001, 0.0, 0.0)),               // KCl：溶于水，不溶丙酮/非极性
+            Map.entry("[Cl-].[Na+]", new SolProfile(0.11, 0.001, 0.0, 0.0, WaterTempCurve.FLAT)),              // NaCl：溶于水（温度曲线平缓），几乎不溶于丙酮（驱动 Finkelstein 沉淀右移！）
+            Map.entry("[Br-].[Na+]", new SolProfile(0.16, 0.015, 0.002, 0.0, WaterTempCurve.FLAT)),            // NaBr：溶于水，极难溶丙酮
+            Map.entry("[Br-].[K+]", new SolProfile(0.10, 0.005, 0.0, 0.0, WaterTempCurve.FLAT)),               // KBr：溶于水，不溶丙酮/非极性
+            Map.entry("[Cl-].[K+]", new SolProfile(0.08, 0.001, 0.0, 0.0, WaterTempCurve.FLAT)),               // KCl：溶于水，不溶丙酮/非极性
             Map.entry("[Cl-].[NH4+]", new SolProfile(0.13, 0.006, 0.0, 0.0)),             // NH4Cl：溶于水，不溶丙酮/非极性
             Map.entry("[Br-].[NH4+]", new SolProfile(0.14, 0.015, 0.0, 0.0)),             // NH4Br：溶于水，不溶丙酮/非极性
-            Map.entry("O=S(=O)([O-])[O-].[Na+].[Na+]", new SolProfile(0.036, 0.0, 0.0, 0.0)), // Na2SO4：溶于水，不溶有机溶剂
-            Map.entry("[Na+].[Na+].[O-]S(=O)(=O)[O-]", new SolProfile(0.036, 0.0, 0.0, 0.0)),
+            Map.entry("O=S(=O)([O-])[O-].[Na+].[Na+]", new SolProfile(0.036, 0.0, 0.0, 0.0, WaterTempCurve.FLAT)), // Na2SO4：溶于水，不溶有机溶剂
+            Map.entry("[Na+].[Na+].[O-]S(=O)(=O)[O-]", new SolProfile(0.036, 0.0, 0.0, 0.0, WaterTempCurve.FLAT)),
             Map.entry("CC[NH+](CC)CC.[Cl-]", new SolProfile(0.20, 0.08, 0.005, 0.0)),     // 三乙胺盐酸盐：溶水/醇，析出于乙醚/THF/丙酮
             Map.entry("c1cc[nH+]cc1.[Cl-]", new SolProfile(0.25, 0.10, 0.01, 0.0)),       // 吡啶盐酸盐：易溶水/醇
             Map.entry("[Cl-].c1cc[nH+]cc1", new SolProfile(0.25, 0.10, 0.01, 0.0)),
@@ -166,6 +212,18 @@ public final class SolubilityHelper {
             Map.entry("O=C(O)CCCCC(=O)O", new SolProfile(0.005, 0.12, 0.08, 0.0)),        // 己二酸：冷水微溶/热水易溶、溶乙醇，不溶苯/甲苯
             Map.entry("O=C(O)c1ccccc1C(=O)O", new SolProfile(0.002, 0.10, 0.04, 0.0)),    // 邻苯二甲酸：冷水微溶/热水溶，不溶非极性
             Map.entry("Oc1ccccc1", new SolProfile(0.02, 0.45, 0.45, 0.30)),               // 苯酚：常温一定溶解度，>65°C 与水互溶，易溶各类有机溶剂
+            Map.entry("[Fe+2].c1cc[cH-]c1.c1cc[cH-]c1", new SolProfile(0.0, 0.04, 0.22, 0.24)), // 二茂铁：不溶于水，易溶于甲苯/THF/乙醚
+            Map.entry("O=P(c1ccccc1)(c1ccccc1)c1ccccc1", new SolProfile(0.0, 0.16, 0.18, 0.008)), // Ph3P=O：易溶醇/丙酮/DCM/THF，极难溶乙醚/己烷
+            Map.entry("c1ccc(P(c2ccccc2)c2ccccc2)cc1", new SolProfile(0.0, 0.04, 0.24, 0.22)),   // PPh3：不溶水，易溶有机溶剂
+            Map.entry("OCC1OC(O)C(O)C(O)C1O", new SolProfile(0.10, 0.005, 0.0, 0.0)),     // 葡萄糖：易溶水，极微溶醇
+            Map.entry("Cn1cnc2c1c(=O)n(C)c(=O)n2C", new SolProfile(0.002, 0.015, 0.05, 0.08)), // 咖啡因
+            Map.entry("Oc1ccccc1O", new SolProfile(0.075, 0.35, 0.35, 0.14)),             // 邻苯二酚
+            Map.entry("Oc1cccc(O)c1", new SolProfile(0.18, 0.38, 0.32, 0.06)),            // 间苯二酚
+            Map.entry("Oc1ccc(O)cc1", new SolProfile(0.012, 0.22, 0.20, 0.02)),           // 对苯二酚
+            Map.entry("c1ccc2cc3ccccc3cc2c1", new SolProfile(0.0, 0.003, 0.015, 0.035)),  // 蒽
+            Map.entry("c1ccc2ccccc2c1", new SolProfile(0.0, 0.03, 0.20, 0.24)),           // 萘
+            Map.entry("c1ccc(-c2ccccc2)cc1", new SolProfile(0.0, 0.04, 0.22, 0.26)),      // 联苯
+            Map.entry("[S]", new SolProfile(0.0, 0.001, 0.004, 0.018)),                   // 单质硫
             // ---- 格氏试剂与有机锂/氨基锂强碱（与乙醚/THF 氧配位形成高溶解度溶剂合物，极易溶于乙醚/THF/烷烃）----
             Map.entry("[Br][Mg][c]1ccccc1", new SolProfile(0.0, 0.0, 2.50, 2.00)),        // 苯基溴化镁：极易溶于 THF / 乙醚
             Map.entry("C[CH2][Mg][Br]", new SolProfile(0.0, 0.0, 2.50, 2.00)),            // 乙基溴化镁：极易溶于 THF / 乙醚
@@ -250,10 +308,12 @@ public final class SolubilityHelper {
         SolProfile p = resolveProfile(smiles);
         if (p == null) return false;
         double aprotic = 0.0, protic = 0.0, nonpolar = 0.0;
+        double tempK = mix.getTemperatureK();
         for (Map.Entry<String, Double> e : mix.getMolesView().entrySet()) {
             String s = e.getKey();
             double m = e.getValue();
             if (m <= Mixture.EPSILON_MOLES || s.equals(smiles)) continue;
+            if (!isLiquidSolventAt(s, tempK, mix.getPressurePa())) continue;
             if (POLAR_PROTIC_SOLVENTS.contains(s)) protic += m;
             else if (POLAR_APROTIC_SOLVENTS.contains(s)) aprotic += m;
             else if (NONPOLAR_SOLVENTS.contains(s)) nonpolar += m;
@@ -262,12 +322,17 @@ public final class SolubilityHelper {
         return (aprotic + protic + nonpolar) >= 0.05 && capacity <= Math.max(0.01, mix.getMoles(smiles) * 0.05);
     }
 
+    /** 判断某组分是否属于典型水及常规有机溶剂均难溶的固相沉淀/单质 */
+    public static boolean isUniversallyInsoluble(String smiles) {
+        return smiles != null && UNIVERSALLY_INSOLUBLE.contains(smiles);
+    }
+
     /** 判断该组分在给定温度下本身（纯态）是否为固态 */
     public static boolean isIntrinsicallySolid(String smiles, double tempK) {
-        if (ALWAYS_LIQUID_MEDIA.contains(smiles)
-                || POLAR_PROTIC_SOLVENTS.contains(smiles)
-                || POLAR_APROTIC_SOLVENTS.contains(smiles)
-                || NONPOLAR_SOLVENTS.contains(smiles)) {
+        if (AQUEOUS_ACID_OR_GAS_MEDIA.contains(smiles) && tempK >= 263.15) {
+            return false;
+        }
+        if (NEAR_ROOM_TEMP_LIQUIDS.contains(smiles) && tempK >= 293.15) {
             return false;
         }
         return ChemDatabase.getInstance().getCompound(smiles)
@@ -293,37 +358,59 @@ public final class SolubilityHelper {
         }
 
         // 所有离子盐（含 '.' 且含金属阳离子或铵根）：一般溶于水，极少溶于醇，几乎不溶于丙酮与非极性有机溶剂
+        boolean hasCarbon = smiles.contains("C") || smiles.contains("c");
         boolean isIonicSalt = smiles.contains(".")
                 || smiles.contains("[Na+]") || smiles.contains("[K+]") || smiles.contains("[Li+]")
                 || smiles.contains("[Ca+2]") || smiles.contains("[Mg+2]") || smiles.contains("[NH4+]")
                 || smiles.contains("[Ag+]") || smiles.contains("[Cu+2]");
         if (isIonicSalt) {
+            // 亲脂大型季铵 / 季鏻 / 吡啶鎓有机盐：可溶于醇、丙酮、DCM/THF 等极性有机溶剂
+            boolean isOnium = smiles.contains("[P+]") || smiles.contains("[N+]") || smiles.contains("[n+]");
+            if (hasCarbon && isOnium && (smiles.contains("[P+]") || countCarbonAtoms(smiles) >= 8)) {
+                return new SolProfile(0.03, 0.16, 0.18, 0.02);
+            }
+            // 未知银盐（除硝酸银/氟化银外）与未知钙/钡/铅碳酸盐、硫酸盐、草酸盐保守难溶
+            boolean insolAg = smiles.contains("[Ag+]") && !smiles.contains("[O-][N+](=O)[O-]") && !smiles.contains("[F-]");
+            boolean insolEarth = (smiles.contains("[Ca+2]") || smiles.contains("[Ba+2]") || smiles.contains("[Pb+2]"))
+                    && (smiles.contains("O=C([O-])[O-]") || smiles.contains("S(=O)(=O)([O-])[O-]") || smiles.contains("O=C([O-])C(=O)[O-]"));
+            if (insolAg || insolEarth) {
+                return new SolProfile(0.0, 0.0, 0.0, 0.0);
+            }
             boolean commonSolubleCation = smiles.contains("[Na+]") || smiles.contains("[K+]")
                     || smiles.contains("[Li+]") || smiles.contains("[NH4+]")
                     || smiles.contains("[O-][N+](=O)[O-]") || smiles.contains("[Cl-]")
                     || smiles.contains("[Br-]") || smiles.contains("[I-]");
             if (commonSolubleCation) {
-                return new SolProfile(0.18, 0.01, 0.0, 0.0);
+                WaterTempCurve curve = (!hasCarbon && !smiles.contains("O=[N+]([O-])[O-]"))
+                        ? WaterTempCurve.FLAT : WaterTempCurve.NORMAL;
+                return new SolProfile(0.18, 0.01, 0.0, 0.0, curve);
             }
             return new SolProfile(0.02, 0.0, 0.0, 0.0);
         }
 
-        // 非碳无机分子（如单质、无机氧化物/卤化物等未在显式表内的）：保守仅水微溶或不溶
-        boolean hasCarbon = smiles.contains("C") || smiles.contains("c");
+        // 非碳无机分子（如单质、无机氧化物/卤化物等未在显式表内的）：含氧酸/硼酸/卤化物微溶，单质/金属氧化物保守不溶
         if (!hasCarbon) {
-            return new SolProfile(0.05, 0.0, 0.0, 0.0);
+            boolean likelySolubleInorg = smiles.contains("O=") || smiles.contains("Cl") || smiles.contains("Br")
+                    || smiles.contains("I") || smiles.contains("F") || smiles.contains("OB");
+            boolean isMetalOxideOrElem = smiles.startsWith("[") && (smiles.contains("O-2") || !smiles.contains("."));
+            if (isMetalOxideOrElem && !likelySolubleInorg) {
+                return new SolProfile(0.0, 0.0, 0.0, 0.0);
+            }
+            return likelySolubleInorg ? new SolProfile(0.04, 0.0, 0.0, 0.0) : new SolProfile(0.0, 0.0, 0.0, 0.0);
         }
 
         Optional<CompoundInfo> infoOpt = ChemDatabase.getInstance().getCompound(smiles);
         double logP = infoOpt.map(CompoundInfo::logP).orElse(1.2);
         double mpC = infoOpt.map(c -> c.meltingPointK() - 273.15).orElse(100.0);
+        // 晶格熔点惩罚（模拟 Yalkowsky 方程）：高熔点刚性稠环固体室温易析晶、升温可重结晶溶解
+        double mpPenalty = (mpC > 130.0) ? Math.max(0.12, Math.exp(-0.012 * (mpC - 130.0))) : 1.0;
 
         // 中性硝基芳烃（含芳环硝基且无酚羟基/羧基/磺酸基）：典型疏水固体，不溶于水、易溶于丙酮与芳烃
         boolean hasNitro = smiles.contains("[N+](=O)[O-]") || smiles.contains("[O-][N+](=O)");
         boolean hasHydrophilicAcidOrPhenol = smiles.contains("C(=O)O") || smiles.contains("O=C(O)")
                 || smiles.contains("S(=O)(=O)O") || smiles.contains("c1ccc(O)") || smiles.contains("c(O)");
         if (hasNitro && smiles.contains("c") && !hasHydrophilicAcidOrPhenol) {
-            return new SolProfile(0.0, 0.015, 0.24, 0.18);
+            return scaleProfile(new SolProfile(0.0, 0.015, 0.24, 0.18), mpPenalty);
         }
 
         // 统计羟基/氨基极性氢键基团数量（越多越像多醇/糖类，越难溶于丙酮与非极性溶剂）
@@ -331,24 +418,39 @@ public final class SolubilityHelper {
 
         if (logP <= -0.8) {
             // 极强亲水有机固体（类似多元醇/强极性小分子）：易溶水、可溶醇，不溶于丙酮与非极性溶剂
-            return new SolProfile(0.18, 0.05, 0.0, 0.0);
+            return scaleProfile(new SolProfile(0.18, 0.05, 0.0, 0.0), mpPenalty);
         }
         if (logP <= 0.4) {
             // 较强极性有机固体（如短链酰胺、二元醇、酸酐）：可溶水与醇、中溶丙酮，极难溶非极性
             double aprotic = (polarHBondGroups >= 4 && mpC > 180.0) ? 0.0 : 0.14;
-            return new SolProfile(0.10, 0.22, aprotic, 0.01);
+            return scaleProfile(new SolProfile(0.10, 0.22, aprotic, 0.01), mpPenalty);
         }
         if (logP <= 1.65) {
             // 中等极性芳酸/酚/酰胺（如苯甲酸、乙酰苯胺类）：冷水微溶（热水重结晶），易溶醇与丙酮，中低溶非极性
             double water = (mpC > 220.0) ? 0.001 : 0.008;
-            return new SolProfile(water, 0.20, 0.22, 0.08);
+            return scaleProfile(new SolProfile(water, 0.20, 0.22, 0.08), mpPenalty);
         }
         if (logP <= 2.6) {
             // 疏水有机固体（硝基芳烃、酯、酮、杂环等）：几乎不溶于水，易溶于丙酮与非极性有机溶剂
-            return new SolProfile(0.0, 0.08, 0.28, 0.24);
+            return scaleProfile(new SolProfile(0.0, 0.08, 0.28, 0.24), mpPenalty);
         }
         // 强亲脂芳烃/联苯/多环固体（萘、联苯、二苯乙烯等）：不溶水，冷醇低溶，易溶于非极性/中等极性有机溶剂
-        return new SolProfile(0.0, 0.04, 0.22, 0.32);
+        return scaleProfile(new SolProfile(0.0, 0.04, 0.22, 0.32), mpPenalty);
+    }
+
+    private static SolProfile scaleProfile(SolProfile p, double factor) {
+        if (factor >= 0.999) return p;
+        return new SolProfile(p.water() * factor, p.protic() * factor, p.aprotic() * factor, p.nonpolar() * factor, p.waterCurve());
+    }
+
+    private static int countCarbonAtoms(String smiles) {
+        int c = 0;
+        for (int i = 0; i < smiles.length(); i++) {
+            char ch = smiles.charAt(i);
+            if (ch == 'c') c++;
+            else if (ch == 'C' && (i + 1 >= smiles.length() || (smiles.charAt(i + 1) != 'l' && smiles.charAt(i + 1) != 'a' && smiles.charAt(i + 1) != 'u' && smiles.charAt(i + 1) != 'r' && smiles.charAt(i + 1) != 'o'))) c++;
+        }
+        return c;
     }
 
     private static int countSubstring(String s, String sub) {
@@ -360,13 +462,58 @@ public final class SolubilityHelper {
         return c;
     }
 
+    /** 判断某组分在当前温度与压强下是否为真正的液态溶剂（严格排除固态晶体、离子盐、永久气体及气化组分） */
+    private static boolean isLiquidSolventAt(String smi, double tempK, double pressurePa) {
+        if (smi == null || smi.isBlank() || PERMANENT_GASES.contains(smi)) return false;
+        if (isIntrinsicallySolid(smi, tempK)) return false;
+        Optional<CompoundInfo> infoOpt = ChemDatabase.getInstance().getCompound(smi);
+        if (infoOpt.isPresent()) {
+            CompoundInfo info = infoOpt.get();
+            if (info.isIonicSalt()) return false;
+            // 仅对常温本身为液态的强酸/过氧化氢/肼跳过沸点拦截；HCl/HBr/HI/NH3/甲醛/甲胺等气体溶质须走真实沸点判定（无水常温下不作为液态溶剂，低温液氨如 -50°C 可作液态溶剂）
+            if (!LIQUID_ACID_OR_BASE_MEDIA.contains(smi)) {
+                double effBp = ChemPhysics.effectiveBoilingPointK(info.boilingPointK(), pressurePa);
+                if (effBp < tempK - 5.0) return false;
+            }
+        }
+        return true;
+    }
+
+    /** 轻量检查混合物中是否存在液态溶剂（供 tickDissolution 高频调用，零对象列表分配） */
+    public static boolean hasLiquidSolvent(Mixture mix) {
+        if (mix == null || mix.isEmpty()) return false;
+        double tempK = mix.getTemperatureK();
+        double pressurePa = mix.getPressurePa();
+        double total = 0.0;
+        for (Map.Entry<String, Double> e : mix.getMolesView().entrySet()) {
+            double mol = e.getValue();
+            if (mol <= Mixture.EPSILON_MOLES) continue;
+            String smi = e.getKey();
+            if (!isLiquidSolventAt(smi, tempK, pressurePa)) continue;
+            if (AQUEOUS_GAS_SOLUTES.contains(smi) && mix.getMoles(Mixture.WATER_SMILES) > 0.02) continue;
+            total += mol;
+            if (total > 0.01) return true;
+        }
+        return false;
+    }
+
+    /** 供 ReactorPhaseModel 复用的 4 档溶剂摩尔统计 */
+    static double[] measureSolventBucketsForPhase(Mixture mix, double tempK) {
+        return measureSolventBuckets(mix, tempK);
+    }
+
     /** 按 4 档溶剂分别统计液相溶剂摩尔数：[water, protic, aprotic, nonpolar] */
     private static double[] measureSolventBuckets(Mixture mix, double tempK) {
         double water = 0.0, protic = 0.0, aprotic = 0.0, nonpolar = 0.0;
+        double pressurePa = mix.getPressurePa();
+        double rawWater = mix.getMoles(Mixture.WATER_SMILES);
         for (Map.Entry<String, Double> e : mix.getMolesView().entrySet()) {
             String smi = e.getKey();
             double mol = e.getValue();
             if (mol <= Mixture.EPSILON_MOLES) continue;
+            if (!isLiquidSolventAt(smi, tempK, pressurePa)) continue;
+            // 水溶液中的 HCl/HBr/HI/NH3/甲醛属于溶质而非有机溶剂
+            if (AQUEOUS_GAS_SOLUTES.contains(smi) && rawWater > 0.02) continue;
             if ("O".equals(smi)) {
                 water += mol;
             } else if (POLAR_PROTIC_SOLVENTS.contains(smi)) {
@@ -375,7 +522,7 @@ public final class SolubilityHelper {
                 aprotic += mol;
             } else if (NONPOLAR_SOLVENTS.contains(smi)) {
                 nonpolar += mol;
-            } else if (!isIntrinsicallySolid(smi, tempK)) {
+            } else {
                 // 其他未归类液态有机物按 logP 归入相应极性档
                 double lp = ChemDatabase.getInstance().getCompound(smi).map(CompoundInfo::logP).orElse(1.0);
                 if (lp < 0.2) protic += mol;
@@ -389,14 +536,17 @@ public final class SolubilityHelper {
     /** 计算某固态组分在当前四档混合溶剂与温度下的最大热力学可溶摩尔数 */
     public static double maxThermodynamicDissolvedMoles(String smiles, double[] solventBuckets, double tempK) {
         SolProfile prof = resolveProfile(smiles);
-        double tempC = Math.max(0.0, tempK - 273.15);
+        double rawTempC = tempK - 273.15;
 
-        // 常规升温增溶曲线（25°C = 1.0；80°C ≈ 4.5×；100°C ≈ 7.2×，完美复刻季戊四醇/苯甲酸热水重结晶！）
-        double normalTempFactor = Math.max(0.35, 0.45 + Math.pow(tempC / 32.0, 1.85) * 0.85);
-        // 氢氧化钙等逆溶解度曲线（升温溶解度下降）
-        double waterTempFactor = prof.inverseTempWater()
-                ? Math.max(0.35, 1.20 - tempC * 0.008)
-                : normalTempFactor;
+        // 连续平滑的常规升温增溶曲线（25°C = 1.0；0°C ≈ 0.30；80°C ≈ 4.8；100°C ≈ 7.0）
+        double normalTempFactor = (rawTempC >= 25.0)
+                ? Math.min(12.0, 1.0 + Math.pow((rawTempC - 25.0) / 28.0, 1.45) * 1.45)
+                : Math.max(0.10, Math.exp((rawTempC - 25.0) * 0.048));
+        double waterTempFactor = switch (prof.waterCurve()) {
+            case NORMAL -> normalTempFactor;
+            case FLAT -> Math.max(0.65, Math.min(1.65, 1.0 + (rawTempC - 25.0) * 0.0045));
+            case INVERSE -> Math.max(0.30, Math.min(1.40, 1.0 - (rawTempC - 25.0) * 0.008));
+        };
 
         double cap = 0.0;
         if (solventBuckets[0] > Mixture.EPSILON_MOLES && prof.water() > 0.0) {
@@ -420,13 +570,26 @@ public final class SolubilityHelper {
      * @param dissolutionProgress 机械溶解进度 [0.0, 1.0]
      */
     public static MixturePhaseSummary analyze(Mixture mix, double dissolutionProgress) {
+        return analyzeInternal(mix, dissolutionProgress, null);
+    }
+
+    /** 支持按物种独立溶解度进度评估全部组分的溶解相态 */
+    public static MixturePhaseSummary analyze(Mixture mix, Map<String, Double> speciesDissolution) {
+        return analyzeInternal(mix, 1.0, speciesDissolution);
+    }
+
+    private static MixturePhaseSummary analyzeInternal(
+            Mixture mix,
+            double fallbackProgress,
+            @javax.annotation.Nullable Map<String, Double> speciesDissolution
+    ) {
         if (mix == null || mix.isEmpty()) {
             return new MixturePhaseSummary(List.of(), 0.0, 0.0, 0.0, 0.0, 0xEAECEF);
         }
         double tempK = mix.getTemperatureK();
         double[] buckets = measureSolventBuckets(mix, tempK);
         double totalSolvent = buckets[0] + buckets[1] + buckets[2] + buckets[3];
-        double effProgress = Math.max(0.15, Math.min(1.0, dissolutionProgress));
+        double defaultProg = Math.max(0.15, Math.min(1.0, fallbackProgress));
 
         List<SpeciesPhase> list = new ArrayList<>();
         double totalSolid = 0.0;
@@ -469,6 +632,9 @@ public final class SolubilityHelper {
             }
 
             double eqDissolved = Math.min(mol, maxCap);
+            double effProgress = speciesDissolution != null
+                    ? Math.max(0.15, Math.min(1.0, speciesDissolution.getOrDefault(smi, 1.0)))
+                    : defaultProg;
             double actualDissolved = eqDissolved * effProgress;
             double rem = Math.max(0.0, mol - actualDissolved);
 

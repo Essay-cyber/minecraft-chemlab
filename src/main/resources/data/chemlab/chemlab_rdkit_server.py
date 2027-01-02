@@ -1520,7 +1520,7 @@ def _name_systematic_chinese_zh(mol):
             sub = org_frags[0]
             sub_f = rdMolDescriptors.CalcMolFormula(sub)
             has_diazo = sub.HasSubstructMatch(Chem.MolFromSmarts("[c][N+]#N"))
-            base = name_organic_zh(sub, sub_f)
+            base = name_organic_zh(sub, sub_f, _bare_ion=False)
             if has_diazo:
                 an = anions[0] if anions else "盐"
                 suffix = {"氯": "氯化物", "溴": "溴化物", "碘": "碘化物", "氟": "氟化物"}.get(an, an)
@@ -2197,8 +2197,8 @@ def _name_ring_plus_sidechain_zh(mol):
     return None
 
 
-def name_organic_zh(mol, formula):
-    """系统化中文有机命名管线：DB 权威名 -> 精确词典 -> 取代苯环 -> 脂肪/脂环/常见官能团 -> 通用系统中文名 -> 无占位符兜底"""
+def name_organic_zh(mol, formula, _bare_ion=True):
+    """系统化中文有机命名管线：DB 权威名 -> 精确词典 -> 单片段裸离子 -> 取代苯环 -> 脂肪/脂环/常见官能团 -> 通用系统中文名 -> 无占位符兜底"""
     if mol is None:
         return f"未知结构 {formula}"
     try:
@@ -2219,6 +2219,72 @@ def name_organic_zh(mol, formula):
         return EXACT_ZH_NAMES[can]
     if flat in EXACT_ZH_NAMES:
         return EXACT_ZH_NAMES[flat]
+
+    # 2.5. 单片段净电荷不为零的有机裸离子命名（严格排除多片段盐与净电荷为 0 的两性离子）
+    if _bare_ion and "." not in can:
+        net_q = sum(a.GetFormalCharge() for a in mol.GetAtoms())
+        if net_q != 0:
+            base = name_organic_zh(mol, formula, _bare_ion=False)
+            if base:
+                def _has_sma(sma):
+                    p = Chem.MolFromSmarts(sma)
+                    return p is not None and mol.HasSubstructMatch(p)
+
+                if _has_sma("[c][N+]#N"):
+                    core = base.split("重氮")[0]
+                    return f"{core}重氮正离子"
+                if _has_sma("[nH+,n+]1ccccc1"):
+                    if "鎓" not in base and "正离子" not in base:
+                        return f"{base}鎓正离子"
+                if _has_sma("[CX3](=O)[O-]"):
+                    if base.endswith("酸"):
+                        return f"{base}根负离子"
+                    try:
+                        pm = Chem.RWMol(mol)
+                        for a in pm.GetAtoms():
+                            if a.GetSymbol() == "O" and a.GetFormalCharge() == -1 and any(
+                                n.GetSymbol() == "C" and any(
+                                    b.GetBondTypeAsDouble() == 2.0 and b.GetOtherAtom(n).GetSymbol() == "O"
+                                    for b in n.GetBonds()
+                                )
+                                for n in a.GetNeighbors()
+                            ):
+                                a.SetFormalCharge(0)
+                                a.SetNumExplicitHs(a.GetNumExplicitHs() + 1)
+                        pm_mol = pm.GetMol()
+                        Chem.SanitizeMol(pm_mol)
+                        acid_name = name_organic_zh(pm_mol, rdMolDescriptors.CalcMolFormula(pm_mol), _bare_ion=False)
+                        if acid_name and acid_name.endswith("酸"):
+                            return f"{acid_name}根负离子"
+                    except Exception:
+                        pass
+                    return f"{base}羧酸根负离子"
+                if _has_sma("[c][O-]"):
+                    if base == "羟基苯":
+                        return "苯酚氧负离子"
+                    return f"{base}氧负离子" if base.endswith("酚") else f"{base}酚氧负离子"
+                if _has_sma("[CX4][O-]"):
+                    return f"{base[:-1]}氧负离子" if base.endswith("醇") else f"{base}氧负离子"
+                if _has_sma("[NX4+]"):
+                    if base == "氨基苯":
+                        return "苯胺正离子"
+                    if "胺" in base or "氨" in base:
+                        return f"{base}正离子"
+                    return f"{base}铵正离子"
+                if _has_sma("[PX4+]"):
+                    if "鏻" not in base:
+                        return f"{base}鏻正离子"
+                if _has_sma("[#6+]"):
+                    if "正离子" not in base:
+                        return f"{base}碳正离子"
+                if _has_sma("[#6-;!$([C-]#[N+]);!$([C-]#N)]"):
+                    if "负离子" not in base:
+                        return f"{base}碳负离子"
+                if net_q > 0 and not any(k in base for k in ("正离子", "鎓", "盐")):
+                    return f"{base}正离子"
+                if net_q < 0 and not any(k in base for k in ("负离子", "根", "盐")):
+                    return f"{base}负离子"
+                return base
 
     # 3. 取代苯环系统命名（如 4-甲氧基苯甲酰氯、3,5-二氯苯甲酰氯）
     try:
@@ -2323,23 +2389,37 @@ def compute_compound_info(smiles, name_zh=None):
     n_i = sum(1 for a in mol.GetAtoms() if a.GetSymbol() == "I")
     halogens = n_f + n_cl + n_br + n_i
     n_rings = int(rdMolDescriptors.CalcNumRings(mol))
-    has_metal = any(a.GetSymbol() in ("Na", "K", "Li", "Mg", "Cu", "Fe", "Pd", "Zn") for a in mol.GetAtoms())
+    has_metal = any(a.GetSymbol() in ("Na", "K", "Li", "Mg", "Cu", "Fe", "Pd", "Zn",
+                                      "Ca", "Ba", "Al", "Ag", "Mn", "Sn", "Pt", "Cr", "Co", "Ni")
+                    for a in mol.GetAtoms())
     has_charge = any(a.GetFormalCharge() != 0 for a in mol.GetAtoms())
+    is_ionic_salt = ("." in can and "+" in can and "-")
+    has_carbon = any(a.GetSymbol() == "C" for a in mol.GetAtoms())
     has_nitro = mol.HasSubstructMatch(Chem.MolFromSmarts("[N+](=O)[O-]"))
     has_azo = mol.HasSubstructMatch(Chem.MolFromSmarts("cN=Nc"))
     has_azulene = mol.HasSubstructMatch(Chem.MolFromSmarts("c1ccc2cccc-2cc1"))
     has_fulvene_amine = mol.HasSubstructMatch(Chem.MolFromSmarts("[#6][NH1][CH1]=[#6][#6]=[#6][CH1]=[C]2[#6]=[#6][#6]=[#6]2"))
 
-    if has_metal and has_charge:
-        bp_k = 780.0
-        mp_k = 520.0
+    density = round(max(0.62, min(2.25, 0.76 + 0.004 * tpsa + 0.022 * arom + 0.16 * halogens + (0.45 if has_metal else 0.0))), 2)
+
+    if is_ionic_salt or (has_metal and has_charge):
+        if not has_carbon:
+            bp_k = 1050.0
+            mp_k = 620.0
+            density = max(density, 1.85)
+        elif has_metal:
+            bp_k = 780.0
+            mp_k = 520.0
+            density = max(density, 1.30)
+        else:
+            bp_k = 660.0
+            mp_k = 430.0
+            density = max(density, 1.18)
     else:
         hal_bp = 2.0 * n_f + 22.0 * n_cl + 40.0 * n_br + 60.0 * n_i
         bp_k = 215.0 + 19.5 * math.pow(max(1, heavy), 0.72) + 28.0 * hbd + 0.55 * tpsa + 4.2 * arom + hal_bp + 12.0 * min(n_rings, 3)
         bp_k = round(max(195.0, min(720.0, bp_k)), 1)
         mp_k = round(max(130.0, min(bp_k - 22.0, 150.0 + 10.5 * heavy + 20.0 * hbd + 7.5 * arom)), 1)
-
-    density = round(max(0.62, min(2.25, 0.76 + 0.004 * tpsa + 0.022 * arom + 0.16 * halogens + (0.45 if has_metal else 0.0))), 2)
 
     if has_azulene:
         color_rgb = 0x1642B8
@@ -6273,7 +6353,7 @@ def _build_retro_powerup_templates():
         (
             "Freund 1,4-二溴丁烷 Zn 关环制环丁烷 (RDKit 推演)",
             "Br[CH2:1][CH2:2][CH2:3][CH2:4]Br>>[CH2:1]1[CH2:2][CH2:3][CH2:4]1",
-            {"[Zn]": 1.0}, {"Br[Zn]Br": 1.0},
+            {"[Zn]": 1.0}, {"[Br][Zn][Br]": 1.0},
             None, False, 353.15, 433.15, 0.048, 0.74, -85.0, True,
             {"priority": 262},
         ),
@@ -6587,7 +6667,7 @@ def _build_rearrangement_and_cyclization_templates():
         (
             "通用 Hantzsch 醛+乙酰乙酸乙酯+氨多组分制 1,4-二氢吡啶 (RDKit 推演)",
             "[#6:1][CH1:2]=O>>CCOC(=O)C1=C(C)NC(C)=C(C(=O)OCC)[CH1:2]1[#6:1]",
-            {"CCOC(=O)CC(=O)C": 2.0, "N": 1.0}, {"O": 3.0},
+            {"CCOC(=O)CC(C)=O": 2.0, "N": 1.0}, {"O": 3.0},
             None, False, 333.15, 403.15, 0.054, 0.82, -78.0, False,
             {"priority": 252},
         ),
@@ -6691,7 +6771,7 @@ def _build_v45_retro_and_naming_templates():
         (
             "通用芳磺酸 NaOH 高温碱熔制酚 (ArSO3H + 2 NaOH -> ArOH + Na2SO3 + H2O / RDKit 推演)",
             "[c:1]S(=O)(=O)O>>[c:1]O",
-            {"[Na+].[OH-]": 2.0}, {"[Na+].[Na+].[O-]S(=O)[O-]": 1.0, "O": 1.0},
+            {"[Na+].[OH-]": 2.0}, {"O=S([O-])[O-].[Na+].[Na+]": 1.0, "O": 1.0},
             None, False, 473.15, 623.15, 0.055, 0.85, -80.0, False,
             {"priority": 262},
         ),
@@ -6872,28 +6952,37 @@ def compile_templates():
         salt_ok = bool(opts.get("salt_ok", False))
         if not salt_ok and ("." in smarts.split(">>")[0] and any(tok in smarts.split(">>")[0] for tok in ("[O-]", "[C-]", "[CH-]", "[CH2-]", "[cH-]", "[N+]", "[P+]", "[S+]", "[Cl-]", "[Br-]", "[I-]", "[Na+]", "[K+]", "[Li+]"))):
             salt_ok = True
-        # 一次性预编译共试剂规范 SMILES 与必含元素集合（忽略 H），避免热循环重复 MolFromSmiles 并快速过滤无关模板
+        # 一次性预编译并规范化共试剂/副产物主键（对齐 reactions.db），避免非规范键失配
+        norm_co_r = {}
         co_reagents_canon = []
         co_elements = set()
         for cr_sm, coeff in co_r.items():
             cr_mol = Chem.MolFromSmiles(cr_sm)
             cr_can = Chem.MolToSmiles(cr_mol, canonical=True) if cr_mol else cr_sm
-            co_reagents_canon.append((cr_sm, cr_can, coeff))
+            cr_db = _to_db_key(cr_can)
+            norm_co_r[cr_db] = norm_co_r.get(cr_db, 0.0) + coeff
+            co_reagents_canon.append((cr_db, cr_can, coeff))
             if cr_mol is not None:
                 for _a in cr_mol.GetAtoms():
                     _sym = _a.GetSymbol()
                     if _sym != "H":
                         co_elements.add(_sym)
+        norm_byp = {}
+        for bp_sm, coeff in byp.items():
+            bp_mol = Chem.MolFromSmiles(bp_sm)
+            bp_can = Chem.MolToSmiles(bp_mol, canonical=True) if bp_mol else bp_sm
+            bp_db = _to_db_key(bp_can)
+            norm_byp[bp_db] = norm_byp.get(bp_db, 0.0) + coeff
         compiled.append({
             "idx": idx,
             "name": name,
             "smarts": smarts,
             "rxn": rxn,
             "n_reactants": rxn.GetNumReactantTemplates(),
-            "co_reagents": co_r,
+            "co_reagents": norm_co_r,
             "co_reagents_canon": co_reagents_canon,
             "co_elements": frozenset(co_elements),
-            "byproducts": byp,
+            "byproducts": norm_byp,
             "catalyst": cat,
             "water_sensitive": ws,
             "min_temp_k": tmin,
@@ -8300,7 +8389,7 @@ _RETRO_TRIVIAL_CO = {
     "[Na+].[H-]", "[H-].[Na+]", "[H-].[K+]", "[H-].[Li+]", "[NH2-].[Na+]",
     "O=C([O-])[O-].[K+].[K+]", "O=C([O-])[O-].[Na+].[Na+]", "O=C([O-])O.[Na+]",
     "[BH4-].[Na+]", "[AlH4-].[Li+]", "[C-]#N.[Na+]", "O=N[O-].[Na+]",
-    "C=[N+]=[N-]", "C[S+](C)C.[I-]", "CCOC(=O)CC(=O)C",
+    "C=[N+]=[N-]", "C[S+](C)C.[I-]", "CCOC(=O)CC(C)=O",
     "O=C1CCC(=O)O1", "O=C1OC(=O)c2ccccc12", "O=C(O)C(=O)O", "CC(=O)OC(C)=O",
     "O=C(Cl)C", "CC(=O)Cl", "CCC(=O)Cl", "C=CC=O", "NC(N)=S",
     "[Br-].[Na+]", "[Cl-].[Na+]", "[I-].[Na+]", "[N-]=[N+]=[N-].[Na+]",
@@ -8315,14 +8404,14 @@ _RETRO_TRIVIAL_CO = {
     "c1ccc(P(c2ccccc2)c2ccccc2)cc1", "CCOC(=O)CP(=O)(OCC)OCC",
     "CCOP(OCC)OCC", "O=[PH](O)O", "O=C(O)CC(=O)O", "CCOC(=O)CC(=O)OCC",
     "OCCO", "SCCS", "SCCCS", "C1CCC2=NCCCN2CC1", "CO", "CCO", "C=O",
-    "[Cl-].[NH4+]", "Cl[Zn]Cl", "Br[Zn]Br", "O=[Mn]=O", "NC(N)=O", "O=S(=O)(O)Cl",
+    "[Cl-].[NH4+]", "Cl[Zn]Cl", "[Br][Zn][Br]", "O=[Mn]=O", "NC(N)=O", "O=S(=O)(O)Cl",
 }
 _RETRO_BYPRODUCT_SMIS = {
     "O", "Cl", "Br", "I", "O=C=O", "O=S=O", "N#N", "[H][H]",
     "[Cl-].[Na+]", "[Br-].[Na+]", "[I-].[Na+]", "[Cl-].[K+]", "[Br-].[K+]", "[I-].[K+]",
     "[Cl-].[Li+]", "[Br-].[Li+]", "[I-].[Li+]",
     "[Na+].[OH-]", "[K+].[OH-]", "[Li+].[OH-]",
-    "Cl[Zn]Cl", "Br[Zn]Br", "O=[Mn]=O",
+    "Cl[Zn]Cl", "[Br][Zn][Br]", "O=[Mn]=O",
     "O=P(c1ccccc1)(c1ccccc1)c1ccccc1", "O=P(O)(O)O", "O=P(O)(Cl)Cl", "O=P(O)O",
     "O=C([O-])[O-].[K+].[K+]", "O=C([O-])O.[Na+]",
 }
@@ -8473,9 +8562,9 @@ RETRO_RULES = [
     {"name": "二溴卡宾环丙烷化逆拆 (CHBr3/NaOH)", "smarts": "[#6;R:1]1[#6;R:2][C;R](Br)(Br)1>>[#6:1]=[#6:2]",
      "category": "ring", "priority": 82, "extra": ["BrC(Br)Br", "[Na+].[OH-]"], "cats": [], "temp_k": 273.15, "has_water": False},
     {"name": "Doering-Moore-Skattebøl 丙二烯逆拆 (t-BuLi)", "smarts": "[#6:1]=[CX2:2]=[#6:3]>>[#6:1]1[#6:3][C:2](Cl)(Cl)1",
-     "category": "ring", "priority": 88, "extra": ["CC(C)(C)[Li]"], "cats": [], "temp_k": 223.15, "has_water": False},
+     "category": "ring", "priority": 88, "extra": ["[Li][C](C)(C)C"], "cats": [], "temp_k": 223.15, "has_water": False},
     {"name": "Doering-Moore-Skattebøl 丙二烯逆拆 (MeLi)", "smarts": "[#6:1]=[CX2:2]=[#6:3]>>[#6:1]1[#6:3][C:2](Cl)(Cl)1",
-     "category": "ring", "priority": 84, "extra": ["C[Li]"], "cats": [], "temp_k": 223.15, "has_water": False},
+     "category": "ring", "priority": 84, "extra": ["[Li][CH3]"], "cats": [], "temp_k": 223.15, "has_water": False},
 
     # ---------- 7. 还原 FGI ----------
     {"name": "醛 NaBH4 还原制伯醇", "smarts": "[#6:1][CH2][OH1]>>[#6:1]C=O",
@@ -8707,7 +8796,7 @@ RETRO_RULES = [
     {"name": "Robinson 增环制稠环烯酮逆拆", "smarts": "[C:1]1[C:2](=[CH1:9][C:7](=[O:8])[CH2:6][CH2:5]1)[C:4]>>[CX4:1][C:2](=[O:8])[CX4:4].[CH2:5]=[CH1:6][C:7](=O)[CH3:9]",
      "category": "ring", "priority": 82, "extra": [], "cats": ["[Na+].[OH-]"], "temp_k": 343.15, "has_water": False},
     {"name": "McMurry 醛酮还原自偶联制对称烯逆拆", "smarts": "[#6:1][CH1:2]=[CH1:3][#6:4]>>[#6:1][CH1:2]=O.[#6:4][CH1:3]=O",
-     "category": "cc", "priority": 76, "extra": ["[Zn]", "Cl[Ti](Cl)(Cl)Cl"], "cats": [], "temp_k": 343.15, "has_water": False},
+     "category": "cc", "priority": 76, "extra": ["[Zn]", "[Cl][Ti]([Cl])([Cl])[Cl]"], "cats": [], "temp_k": 343.15, "has_water": False},
     {"name": "Grubbs II 闭环复分解制 6 元环烯逆拆", "smarts": "[CH1;R:1]1=[CH1;R:2][CH2;R:3][CH2;R:4][CH2;R:5][CH2;R:6]1>>[CH2]=[CH1:1][CH2:6][CH2:5][CH2:4][CH2:3][CH1:2]=[CH2]",
      "category": "ring", "priority": 74, "extra": [], "cats": ["Grubbs II"], "temp_k": 323.15, "has_water": False},
     {"name": "芳羧酸高温脱羧逆拆", "smarts": "[cH1:1]>>[c:1]C(=O)O",
@@ -8864,7 +8953,7 @@ RETRO_RULES = [
     {"name": "Biginelli 芳醛+乙酰乙酸乙酯+尿素制二氢嘧啶酮逆拆", "smarts": "CCOC(=O)C1=C([CH3:5])NC(=O)N[CH1:2]1[c:1]>>[c:1][CH1:2]=O.CCOC(=O)C[C:4](=O)[CH3:5]",
      "category": "ring", "priority": 94, "extra": ["NC(N)=O"], "cats": ["Cl"], "temp_k": 363.15, "has_water": False},
     {"name": "Hantzsch 1,4-二氢吡啶多组分逆拆", "smarts": "CCOC(=O)C1=C(C)NC(C)=C(C(=O)OCC)[CH1:2]1[#6:1]>>[#6:1][CH1:2]=O",
-     "category": "ring", "priority": 92, "extra": ["CCOC(=O)CC(=O)C", "N"], "cats": [], "temp_k": 363.15, "has_water": False},
+     "category": "ring", "priority": 92, "extra": ["CCOC(=O)CC(C)=O", "N"], "cats": [], "temp_k": 363.15, "has_water": False},
     {"name": "Hantzsch α-溴代酮+硫脲制 2-氨基噻唑逆拆", "smarts": "[#6:1][c:2]1[c:3]sc(N)n1>>[#6:1][C:2](=O)[CH2:3]Br",
      "category": "ring", "priority": 90, "extra": ["NC(N)=S"], "cats": [], "temp_k": 353.15, "has_water": False},
     {"name": "Pauson-Khand [2+2+1] 制 2-环戊烯酮逆拆", "smarts": "O=C1[C:2]([#6:1])=[CH1:3][CH1:5]([#6:4])[CH2:6]1>>[#6:1][C:2]#[CH1:3].[#6:4][CH1:5]=[CH2:6]",
@@ -8948,13 +9037,17 @@ def _compile_retro_rules():
             if rxn is None:
                 continue
             rxn.Initialize()
+            norm_extra = []
+            for _ex in raw.get("extra", []):
+                _em = Chem.MolFromSmiles(_ex)
+                norm_extra.append(_to_db_key(Chem.MolToSmiles(_em, canonical=True)) if _em is not None else _ex)
             compiled.append({
                 "name": raw["name"],
                 "rxn": rxn,
                 "n_reactants": rxn.GetNumReactantTemplates(),
                 "category": raw["category"],
                 "priority": int(raw.get("priority", 70)),
-                "extra": list(raw.get("extra", [])),
+                "extra": norm_extra,
                 "cats": list(raw.get("cats", [])),
                 "temp_k": float(raw.get("temp_k", 313.15)),
                 "has_water": bool(raw.get("has_water", False)),

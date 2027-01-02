@@ -45,13 +45,41 @@ public final class FlaskProcesses {
      * of every species leaves the composition unchanged. Solvent dilution slows
      * the channel. Stoichiometric coefficients are not kinetic orders. */
     public static double availability(ReactionRecord r, Mixture m) {
-        double total=m.getTotalMoles();
-        if (total<=0 || r.reactants().isEmpty()) return 0;
+        return availability(r, m, null);
+    }
+
+    /** Multi-phase aware availability: excludes headspace gas / insoluble solids from liquid denominator. */
+    public static double availability(ReactionRecord r, Mixture m,
+                                      @javax.annotation.Nullable ReactorPhaseModel.PhaseSnapshot snap) {
+        if (m == null || r.reactants().isEmpty()) return 0;
+        double denom;
+        if (snap != null) {
+            if (snap.hasLiquid()) {
+                double reactantLiq = 0.0;
+                for (String s : r.reactants().keySet()) {
+                    reactantLiq += snap.liquidMolesOf(s);
+                }
+                denom = Math.max(snap.liquidMoles(), reactantLiq);
+            } else {
+                boolean anySolid = false;
+                for (String s : r.reactants().keySet()) {
+                    if (snap.solidMolesOf(s) > Mixture.EPSILON_MOLES) {
+                        anySolid = true;
+                        break;
+                    }
+                }
+                denom = anySolid ? (snap.solidMoles() + snap.gasMoles()) : snap.gasMoles();
+            }
+        } else {
+            denom = m.getTotalMoles();
+        }
+        if (denom <= 0) return 0;
         double logFactor=0;
         int count=0;
         for (String s:r.reactants().keySet()) {
-            double x=m.getMoles(s)/total;
+            double x=m.getMoles(s)/denom;
             if (!(x>0)) return 0;
+            x = Math.min(1.0, x);
             logFactor+=Math.log(x/(0.08+x));
             count++;
         }
@@ -74,7 +102,9 @@ public final class FlaskProcesses {
     // Nonzero net coefficients couple channels through a shared species.
     // Channels changing total moles are also linked by the mole-fraction denominator.
     // Other independent sets get their own step lengths.
-    private static void limitEquilibria(Mixture mix,List<Request> req,double[] dx) {
+    private static void limitEquilibria(Mixture mix,List<Request> req,double[] dx,
+                                        @javax.annotation.Nullable ReactorPhaseModel.PhaseSnapshot snap,
+                                        boolean sealed) {
         Map<String,Double> fixed=new HashMap<>();
         for (int i=0;i<dx.length;i++) if (!req.get(i).reversible() && dx[i]>0)
             accumulate(fixed,req.get(i).reaction(),dx[i]);
@@ -83,7 +113,7 @@ public final class FlaskProcesses {
         for (int i=0;i<dx.length;i++) {
             Request step=req.get(i);
             if (!step.reversible() || dx[i]<=0) continue;
-            if (ReactionEquilibrium.logQ(step.reaction(),mix,fixed,Map.of(),0)>=Math.log(step.kEq()*0.985)) {
+            if (ReactionEquilibrium.logQ(step.reaction(),mix,fixed,Map.of(),0,snap,sealed)>=Math.log(step.kEq()*0.985)) {
                 dx[i]=0;
                 continue;
             }
@@ -107,33 +137,46 @@ public final class FlaskProcesses {
             for (int i:group) {
                 Request step=req.get(i);
                 double target=Math.log(step.kEq()*0.985);
-                if (ReactionEquilibrium.logQ(step.reaction(),mix,fixed,moving,1)<=target) continue;
+                if (ReactionEquilibrium.logQ(step.reaction(),mix,fixed,moving,1,snap,sealed)<=target) continue;
                 double lo=0,hi=1;
                 for (int iter=0;iter<26;iter++) {
                     double mid=(lo+hi)/2;
-                    if (ReactionEquilibrium.logQ(step.reaction(),mix,fixed,moving,mid)<=target) lo=mid;
+                    if (ReactionEquilibrium.logQ(step.reaction(),mix,fixed,moving,mid,snap,sealed)<=target) lo=mid;
                     else hi=mid;
                 }
                 scale=Math.min(scale,lo);
             }
             // Check the joint endpoint again for nonmonotone quotients.
-            while (scale>0 && !safe(group,req,mix,fixed,moving,scale))
+            while (scale>0 && !safe(group,req,mix,fixed,moving,scale,snap,sealed))
                 scale=scale<1e-10?0:scale/2;
             for (int i:group) dx[i]*=scale;
         }
     }
 
     private static boolean safe(List<Integer> group,List<Request> req,Mixture mix,
-                                Map<String,Double> fixed,Map<String,Double> moving,double scale) {
+                                Map<String,Double> fixed,Map<String,Double> moving,double scale,
+                                @javax.annotation.Nullable ReactorPhaseModel.PhaseSnapshot snap,
+                                boolean sealed) {
         for (int i:group) {
             Request step=req.get(i);
-            if (ReactionEquilibrium.logQ(step.reaction(),mix,fixed,moving,scale)>Math.log(step.kEq()*0.985))
+            if (ReactionEquilibrium.logQ(step.reaction(),mix,fixed,moving,scale,snap,sealed)>Math.log(step.kEq()*0.985))
                 return false;
         }
         return true;
     }
 
     public static Batch commit(Mixture mix, List<Request> requests, Predicate<String> gas) {
+        return commit(mix, requests, gas, null, false);
+    }
+
+    public static Batch commit(Mixture mix, List<Request> requests, Predicate<String> gas,
+                               @javax.annotation.Nullable ReactorPhaseModel.PhaseSnapshot snap) {
+        return commit(mix, requests, gas, snap, false);
+    }
+
+    public static Batch commit(Mixture mix, List<Request> requests, Predicate<String> gas,
+                               @javax.annotation.Nullable ReactorPhaseModel.PhaseSnapshot snap,
+                               boolean sealed) {
         Map<String,Double> demand = new HashMap<>();
         for (var request : requests) {
             if (!(request.extent()>0) || !Double.isFinite(request.extent())) continue;
@@ -154,7 +197,7 @@ public final class FlaskProcesses {
             }
             extents[i]=request.extent()*scale;
         }
-        if (requests.stream().anyMatch(Request::reversible)) limitEquilibria(mix,requests,extents);
+        if (requests.stream().anyMatch(Request::reversible)) limitEquilibria(mix,requests,extents,snap,sealed);
         for (int i=0;i<extents.length;i++) {
             var r=requests.get(i).reaction();
             double dx=extents[i];

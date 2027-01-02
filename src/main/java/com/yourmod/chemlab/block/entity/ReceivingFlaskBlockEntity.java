@@ -258,13 +258,16 @@ public class ReceivingFlaskBlockEntity extends BlockEntity implements ITubingTar
     public void validateTubingLinks() {
         if (level == null || level.isClientSide) return;
         if (vacuumPumpPos != null) {
-            if (!hasAdapter
-                    || !ITubingTarget.isWithinRange(worldPosition, vacuumPumpPos)
-                    || !ITubingTarget.isVacuumSource(level, vacuumPumpPos)) {
+            if (!hasAdapter || !ITubingTarget.isWithinRange(worldPosition, vacuumPumpPos)) {
                 vacuumPumpPos = null;
                 onVacuumPumpUpdated(Mixture.ATM_PRESSURE_PA);
-            } else {
-                onVacuumPumpUpdated(ITubingTarget.getVacuumSourcePressurePa(level, vacuumPumpPos));
+            } else if (level.isLoaded(vacuumPumpPos)) {
+                if (!ITubingTarget.isVacuumSource(level, vacuumPumpPos)) {
+                    vacuumPumpPos = null;
+                    onVacuumPumpUpdated(Mixture.ATM_PRESSURE_PA);
+                } else {
+                    onVacuumPumpUpdated(ITubingTarget.getVacuumSourcePressurePa(level, vacuumPumpPos));
+                }
             }
         }
         refreshLinkedSource();

@@ -148,14 +148,28 @@ public class GasCylinderBlockEntity extends BlockEntity implements MenuProvider 
 
             if (te instanceof ReactionFlaskBlockEntity flask) {
                 double targetOutletPa = be.getOutletPressureKpa() * 1000.0;
-                if (isInert) {
-                    // 惰性保护气（Ar / N2）：提供 Schlenk 线惰性气体保护罩；若容器密闭则同时支持惰性气加压保压
+                if (flask.isEffectivelySealed()) {
+                    // 密闭容器（含高压釜）：无论惰性气(N2/Ar)还是反应性气体，一律按压差真实充入气体摩尔数增压
+                    double actual = flask.feedGasWithPressureLimit(be.gasSmiles, Math.min(rate, be.gasMoles), targetOutletPa);
+                    if (actual > Mixture.EPSILON_MOLES) {
+                        be.gasMoles = Math.max(0.0, be.gasMoles - actual);
+                        if (isInert) {
+                            flask.notifyInertGasBlanket(be.gasSmiles);
+                        }
+                        suppliedAny = true;
+                        if (level instanceof ServerLevel sl) {
+                            sl.sendParticles(ParticleTypes.BUBBLE_POP,
+                                    targetPos.getX() + 0.5, targetPos.getY() + 0.58, targetPos.getZ() + 0.5,
+                                    2, 0.08, 0.04, 0.08, 0.015);
+                        }
+                    } else if (isInert) {
+                        flask.notifyInertGasBlanket(be.gasSmiles);
+                    }
+                } else if (isInert) {
+                    // 敞口容器惰性保护气（Ar / N2）：提供 Schlenk 线微正压保护罩
                     if (be.consumeGasInternal(0.008)) {
                         suppliedAny = true;
                         flask.notifyInertGasBlanket(be.gasSmiles);
-                        if (flask.isEffectivelySealed()) {
-                            flask.pressurizeFromCylinder(targetOutletPa);
-                        }
                         if (level instanceof ServerLevel sl && sl.random.nextInt(3) == 0) {
                             sl.sendParticles(ParticleTypes.CLOUD,
                                     targetPos.getX() + 0.5, targetPos.getY() + 0.72, targetPos.getZ() + 0.5,
@@ -163,25 +177,16 @@ public class GasCylinderBlockEntity extends BlockEntity implements MenuProvider 
                         }
                     }
                 } else {
-                    // 反应性气体（H2 / 甲胺 / Cl2 / CO2 / NH3 / HCl / CO / 烯炔等）：持续鼓泡溶入并按出口压对密闭容器充压
-                    double existing = flask.getMixture().getMoles(be.gasSmiles);
-                    double maxGasCap = flask.isHighPressureVessel() ? 8.0 : MAX_FLASK_GAS_MOL;
-                    if (existing < maxGasCap) {
-                        double want = Math.min(rate, maxGasCap - existing);
-                        double actual = Math.min(want, be.gasMoles);
-                        if (actual > Mixture.EPSILON_MOLES) {
-                            be.gasMoles = Math.max(0.0, be.gasMoles - actual);
-                            flask.feedGasFromCylinder(be.gasSmiles, actual);
-                            suppliedAny = true;
-                            if (level instanceof ServerLevel sl) {
-                                sl.sendParticles(ParticleTypes.BUBBLE_POP,
-                                        targetPos.getX() + 0.5, targetPos.getY() + 0.58, targetPos.getZ() + 0.5,
-                                        2, 0.08, 0.04, 0.08, 0.015);
-                            }
+                    // 敞口容器反应性气体：受液相溶解度与气膜缓冲上限约束
+                    double actual = flask.feedGasWithPressureLimit(be.gasSmiles, Math.min(rate, be.gasMoles), Mixture.ATM_PRESSURE_PA);
+                    if (actual > Mixture.EPSILON_MOLES) {
+                        be.gasMoles = Math.max(0.0, be.gasMoles - actual);
+                        suppliedAny = true;
+                        if (level instanceof ServerLevel sl) {
+                            sl.sendParticles(ParticleTypes.BUBBLE_POP,
+                                    targetPos.getX() + 0.5, targetPos.getY() + 0.58, targetPos.getZ() + 0.5,
+                                    2, 0.08, 0.04, 0.08, 0.015);
                         }
-                    }
-                    if (flask.isEffectivelySealed()) {
-                        flask.pressurizeFromCylinder(targetOutletPa);
                     }
                 }
             } else if (te instanceof GloveboxBlockEntity glovebox) {

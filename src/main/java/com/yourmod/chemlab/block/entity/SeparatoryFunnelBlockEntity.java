@@ -76,7 +76,14 @@ public class SeparatoryFunnelBlockEntity extends BlockEntity implements MenuProv
 
     /** 盐析时可与浓盐水分层的弱极性溶剂 */
     private static final java.util.Set<String> SALTING_OUT_SOLVENTS = java.util.Set.of(
-            "C1CCOC1", "CC(C)=O", "CCOC(C)=O"
+            "C1CCOC1", "CC(C)=O"
+    );
+
+    /** 常温下与水不互溶的经典有机萃取溶剂（避免乙酸乙酯/正丁醇等因 logP 略低于 0.85 被误判为互溶） */
+    private static final java.util.Set<String> WATER_IMMISCIBLE_ORGANIC_SOLVENTS = java.util.Set.of(
+            "CCOC(C)=O", "CCCCO", "CCCCOC(C)=O", "CCOCC", "ClCCl", "ClC(Cl)Cl",
+            "c1ccccc1", "Cc1ccccc1", "Cc1ccc(C)cc1", "CCCCCC", "CCCCC",
+            "C1CCCCC1", "COc1ccccc1", "CCN(CC)CC", "Brc1ccccc1", "Ic1ccccc1", "CCc1ccccc1"
     );
 
     /**
@@ -120,7 +127,7 @@ public class SeparatoryFunnelBlockEntity extends BlockEntity implements MenuProv
             }
             double logP = ChemDatabase.getInstance().getCompound(s).map(CompoundInfo::logP).orElse(0.0);
             double mpK = ChemDatabase.getInstance().getCompound(s).map(CompoundInfo::meltingPointK).orElse(250.0);
-            if (logP >= 0.85 && mpK <= total.getTemperatureK() + 10.0) {
+            if ((logP >= 0.85 || WATER_IMMISCIBLE_ORGANIC_SOLVENTS.contains(s)) && mpK <= total.getTemperatureK() + 10.0) {
                 immiscibleOrgMol += m;
             }
         }
@@ -153,7 +160,7 @@ public class SeparatoryFunnelBlockEntity extends BlockEntity implements MenuProv
                 volAq += v;
             } else if (!WATER_MISCIBLE_SOLVENTS.contains(s) || (saltedOut && SALTING_OUT_SOLVENTS.contains(s))) {
                 double logP = info.map(CompoundInfo::logP).orElse(0.0);
-                if (logP >= 0.85 || (saltedOut && SALTING_OUT_SOLVENTS.contains(s))) volOrg += v;
+                if (logP >= 0.85 || WATER_IMMISCIBLE_ORGANIC_SOLVENTS.contains(s) || (saltedOut && SALTING_OUT_SOLVENTS.contains(s))) volOrg += v;
             }
         }
         double phaseVolumeRatio = (volAq > 1e-4) ? Math.max(0.05, Math.min(20.0, volOrg / volAq)) : 1.0;
@@ -299,16 +306,21 @@ public class SeparatoryFunnelBlockEntity extends BlockEntity implements MenuProv
     }
 
     private double computeWeightedDensity(Mixture mix) {
-        double totalWeight = 0.0;
-        double densitySum = 0.0;
+        double totalMass = 0.0;
+        double totalVol = 0.0;
         for (Map.Entry<String, Double> e : mix.getMolesView().entrySet()) {
-            double d = ChemDatabase.getInstance().getCompound(e.getKey())
-                    .map(CompoundInfo::density)
-                    .orElse(1.0);
-            densitySum += d * e.getValue();
-            totalWeight += e.getValue();
+            double mol = e.getValue();
+            if (mol <= Mixture.EPSILON_MOLES) continue;
+            var info = ChemDatabase.getInstance().getCompound(e.getKey());
+            double mw = info.map(CompoundInfo::molarMass).orElse(60.0);
+            double rawD = info.map(CompoundInfo::density).orElse(1.0);
+            // 溶解于液相的气体(如 HCl/NH3 气态密度<0.1)按等效液相密度下限计，防止体积爆炸或拉崩水相密度
+            double effD = (Double.isFinite(rawD) && rawD >= 0.45) ? rawD : 0.85;
+            double mass = mol * Math.max(1.0, mw);
+            totalMass += mass;
+            totalVol += mass / effD;
         }
-        return totalWeight > Mixture.EPSILON_MOLES ? (densitySum / totalWeight) : 1.0;
+        return totalVol > 1e-9 ? (totalMass / totalVol) : 1.0;
     }
 
     private void recomputeVisuals() {

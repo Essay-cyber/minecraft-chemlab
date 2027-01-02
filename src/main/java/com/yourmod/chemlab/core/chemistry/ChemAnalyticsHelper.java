@@ -256,7 +256,15 @@ public final class ChemAnalyticsHelper {
 
     public static double estimatePureMeltingPointC(String smiles) {
         if (smiles == null) return 20.0;
-        // 常见经典有机固体精确参考熔点（°C）
+        // 优先采用数据库中的权威/校准熔点，保持熔点仪与全局物性显示完全一致
+        Optional<CompoundInfo> info = ChemDatabase.getInstance().getCompound(smiles);
+        if (info.isPresent()) {
+            double mpK = info.get().meltingPointK();
+            if (Double.isFinite(mpK) && mpK > 1.0) {
+                return mpK - 273.15;
+            }
+        }
+        // 库外分子回退到常见经典有机固体参考熔点（°C）
         Map<String, Double> known = Map.ofEntries(
                 Map.entry("O=C(O)c1ccccc1", 122.4),      // 苯甲酸
                 Map.entry("CC(=O)Oc1ccccc1C(=O)O", 136.0), // 阿司匹林
@@ -280,7 +288,6 @@ public final class ChemAnalyticsHelper {
                 Map.entry("OCC1OC(O)C(O)C(O)C1O", 146.0) // 葡萄糖
         );
         if (known.containsKey(smiles)) return known.get(smiles);
-        Optional<CompoundInfo> info = ChemDatabase.getInstance().getCompound(smiles);
         if (info.isPresent()) {
             double bpC = info.get().boilingPointK() - 273.15;
             if (bpC < 155.0) return Math.min(20.0, bpC - 110.0);

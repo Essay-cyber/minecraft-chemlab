@@ -255,12 +255,16 @@ public class PigReceiverBlockEntity extends BlockEntity implements MenuProvider,
     public void validateTubingLinks() {
         if (level == null || level.isClientSide) return;
         if (vacuumPumpPos != null) {
-            if (!ITubingTarget.isWithinRange(worldPosition, vacuumPumpPos)
-                    || !ITubingTarget.isVacuumSource(level, vacuumPumpPos)) {
+            if (!ITubingTarget.isWithinRange(worldPosition, vacuumPumpPos)) {
                 vacuumPumpPos = null;
                 onVacuumPumpUpdated(Mixture.ATM_PRESSURE_PA);
-            } else {
-                onVacuumPumpUpdated(ITubingTarget.getVacuumSourcePressurePa(level, vacuumPumpPos));
+            } else if (level.isLoaded(vacuumPumpPos)) {
+                if (!ITubingTarget.isVacuumSource(level, vacuumPumpPos)) {
+                    vacuumPumpPos = null;
+                    onVacuumPumpUpdated(Mixture.ATM_PRESSURE_PA);
+                } else {
+                    onVacuumPumpUpdated(ITubingTarget.getVacuumSourcePressurePa(level, vacuumPumpPos));
+                }
             }
         }
         refreshLinkedSource();

@@ -156,8 +156,13 @@ public class VacuumTrapBlockEntity extends BlockEntity implements ITubingTarget 
         var it = downstreamTargets.iterator();
         while (it.hasNext()) {
             BlockPos targetPos = it.next();
-            if (!ITubingTarget.isWithinRange(worldPosition, targetPos)
-                    || !(level.getBlockEntity(targetPos) instanceof ITubingTarget target)
+            if (!ITubingTarget.isWithinRange(worldPosition, targetPos)) {
+                it.remove();
+                pruned = true;
+                continue;
+            }
+            if (!level.isLoaded(targetPos)) continue;
+            if (!(level.getBlockEntity(targetPos) instanceof ITubingTarget target)
                     || !worldPosition.equals(target.getVacuumPumpPos())) {
                 it.remove();
                 pruned = true;
@@ -252,15 +257,22 @@ public class VacuumTrapBlockEntity extends BlockEntity implements ITubingTarget 
     public void validateTubingLinks() {
         if (level == null || level.isClientSide) return;
         if (upstreamPumpPos != null) {
-            BlockEntity up = level.getBlockEntity(upstreamPumpPos);
-            boolean validPump = (up instanceof VacuumPumpBlockEntity) || (up instanceof OilVacuumPumpBlockEntity);
-            if (!ITubingTarget.isWithinRange(worldPosition, upstreamPumpPos) || !validPump) {
+            if (!ITubingTarget.isWithinRange(worldPosition, upstreamPumpPos)) {
                 upstreamPumpPos = null;
                 upstreamPressurePa = Mixture.ATM_PRESSURE_PA;
                 pushToDownstream();
                 syncToClient();
-            } else {
-                onVacuumPumpUpdated(ITubingTarget.getVacuumSourcePressurePa(level, upstreamPumpPos));
+            } else if (level.isLoaded(upstreamPumpPos)) {
+                BlockEntity up = level.getBlockEntity(upstreamPumpPos);
+                boolean validPump = (up instanceof VacuumPumpBlockEntity) || (up instanceof OilVacuumPumpBlockEntity);
+                if (!validPump) {
+                    upstreamPumpPos = null;
+                    upstreamPressurePa = Mixture.ATM_PRESSURE_PA;
+                    pushToDownstream();
+                    syncToClient();
+                } else {
+                    onVacuumPumpUpdated(ITubingTarget.getVacuumSourcePressurePa(level, upstreamPumpPos));
+                }
             }
         }
     }

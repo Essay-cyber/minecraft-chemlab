@@ -416,13 +416,13 @@ public class ReactionFlaskBlock extends BaseEntityBlock {
                         player.displayClientMessage(Component.literal("烧瓶是空的，无法取样").withStyle(ChatFormatting.GRAY), true);
                         return InteractionResult.CONSUME;
                     }
-                    Mixture sample = flask.extractFraction(0.5);
+                    Mixture sample = flask.extractPourableNonGas(0.5);
                     var unstableRep = ReagentBottleItem.sanitizeForBottle(sample);
                     boolean hadGas = ReagentBottleItem.stripStrictPureGases(sample);
                     if (sample.isEmpty()) {
                         String emptyMsg = unstableRep.decomposedAny()
                                 ? "⚠ " + unstableRep.shortMessageZh() + "（生成气体已逸散，未能装瓶）"
-                                : "瓶内仅含常温纯气体，无法用普通玻璃试剂瓶盛装（请使用气体钢瓶）";
+                                : "容器内仅有气态组分，请用导气胶管连接空钢瓶收集气体";
                         player.displayClientMessage(Component.literal(emptyMsg).withStyle(ChatFormatting.YELLOW), true);
                         return InteractionResult.CONSUME;
                     }
@@ -442,15 +442,15 @@ public class ReactionFlaskBlock extends BaseEntityBlock {
                     ).withStyle(unstableRep.decomposedAny() ? ChatFormatting.GOLD : ChatFormatting.GREEN), true);
                     return InteractionResult.CONSUME;
                 }
-                // 普通右键空瓶（无内置馏分时）：100% 整瓶转移全部非气态混合产物，可直接倒入烧瓶/旋蒸/分液漏斗/抽滤
+                // 普通右键空瓶（无内置馏分时）：100% 转移全部非气态物料（液相+固相），顶空自由气体留在容器内
                 if (!flask.getMixture().isEmpty()) {
-                    Mixture all = flask.extractAllMixture();
+                    Mixture all = flask.extractPourableNonGas(1.0);
                     var unstableRep = ReagentBottleItem.sanitizeForBottle(all);
                     boolean hadGas = ReagentBottleItem.stripStrictPureGases(all);
                     if (all.isEmpty()) {
                         String emptyMsg = unstableRep.decomposedAny()
                                 ? "⚠ " + unstableRep.shortMessageZh() + "（分解产物为气体已逸散）"
-                                : "瓶内仅含常温纯气体，无法用普通玻璃试剂瓶收集（请使用气体钢瓶）";
+                                : "容器内仅有气态组分，请用导气胶管连接空钢瓶收集气体";
                         player.displayClientMessage(Component.literal(emptyMsg).withStyle(ChatFormatting.YELLOW), true);
                         return InteractionResult.CONSUME;
                     }

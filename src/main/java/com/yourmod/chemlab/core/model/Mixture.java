@@ -156,6 +156,9 @@ public class Mixture {
                 consumeSpecies(smiles, take);
             }
         }
+        if (clamped >= 1.0 - 1e-9) {
+            moles.entrySet().removeIf(e -> e.getValue() <= EPSILON_MOLES);
+        }
         return extracted;
     }
 
@@ -237,8 +240,18 @@ public class Mixture {
                 catalysts.add(catList.getString(i));
             }
         }
-        this.temperatureK = tag.contains("TempK") ? tag.getDouble("TempK") : ROOM_TEMP_K;
-        this.pressurePa = tag.contains("PressurePa") ? tag.getDouble("PressurePa") : ATM_PRESSURE_PA;
+        double savedTemp = tag.contains("TempK") ? tag.getDouble("TempK") : ROOM_TEMP_K;
+        if (Double.isFinite(savedTemp) && savedTemp > 0.0) {
+            setTemperatureK(savedTemp);
+        } else {
+            this.temperatureK = ROOM_TEMP_K;
+        }
+        double savedP = tag.contains("PressurePa") ? tag.getDouble("PressurePa") : ATM_PRESSURE_PA;
+        if (Double.isFinite(savedP) && savedP > 0.0) {
+            setPressurePa(savedP);
+        } else {
+            this.pressurePa = ATM_PRESSURE_PA;
+        }
         this.inertAtmosphere = tag.getBoolean("Inert");
     }
 }

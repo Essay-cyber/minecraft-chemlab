@@ -113,7 +113,11 @@ public record ReactionFlaskControlPacket(BlockPos pos, Action action, double val
                 case TOGGLE_SEALED -> flask.setSealed(!flask.isSealed());
                 case FORCE_REFRESH_REACTION -> flask.forceRefreshReaction(player);
                 case RESET_TEMP_ROOM -> flask.resetTemperatureToRoom();
-                case ADJUST_DEBUG_TEMP_C -> flask.adjustDebugTemperatureC(msg.value);
+                case ADJUST_DEBUG_TEMP_C -> {
+                    if (Double.isFinite(msg.value)) {
+                        flask.adjustDebugTemperatureC(msg.value);
+                    }
+                }
                 case CLEAR_CATALYSTS -> flask.clearCatalysts();
                 case CLEAR_FLASK -> flask.clearFlask();
                 case EXTRACT_STIR_BAR -> {
@@ -144,15 +148,22 @@ public record ReactionFlaskControlPacket(BlockPos pos, Action action, double val
                 }
                 case CYCLE_DRIP_RATE -> flask.cycleDripRateLevel();
                 case PRESSURIZE_AUTOCLAVE -> {
-                    if (flask instanceof AutoclaveBlockEntity auto) {
-                        auto.adjustManualPressurePa(msg.value);
-                        player.level().playSound(null, msg.pos, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.45f, 1.45f);
+                    if (flask instanceof AutoclaveBlockEntity) {
+                        player.displayClientMessage(
+                                net.minecraft.network.chat.Component.literal("[高压反应釜] 不可虚空加压，请用厚壁导气胶管连接高压气体钢瓶并打开气阀通气加压！")
+                                        .withStyle(net.minecraft.ChatFormatting.GOLD),
+                                true);
                     }
                 }
                 case VENT_AUTOCLAVE -> {
                     if (flask instanceof AutoclaveBlockEntity auto) {
-                        auto.ventPressure();
+                        double vented = auto.ventPressureWithAmount();
                         player.level().playSound(null, msg.pos, SoundEvents.LAVA_EXTINGUISH, SoundSource.BLOCKS, 0.5f, 1.6f);
+                        player.displayClientMessage(
+                                net.minecraft.network.chat.Component.literal(
+                                        String.format("[高压反应釜] 已放空泄压至 1.00 atm，真实排出 %.2f mol 顶空气体", vented))
+                                        .withStyle(net.minecraft.ChatFormatting.AQUA),
+                                true);
                     }
                 }
                 case TOGGLE_AUTOCLAVE_STIR -> {

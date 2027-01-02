@@ -1,5 +1,6 @@
 package com.yourmod.chemlab.block.entity;
 
+import com.yourmod.chemlab.core.chemistry.SolubilityHelper;
 import com.yourmod.chemlab.core.db.ChemDatabase;
 import com.yourmod.chemlab.core.model.ChemModels.CompoundInfo;
 import com.yourmod.chemlab.core.model.Mixture;
@@ -62,26 +63,37 @@ public class VacuumOvenBlockEntity extends BlockEntity implements ITubingTarget 
         setTargetTempC(targetTempC + deltaC);
     }
 
-    /** 检查混合物是否含易燃挥发有机溶剂 */
+    /** 检查混合物是否含易燃挥发有机溶剂（跳过水、离子盐与室温固态样品） */
     public static boolean containsVolatileOrganicSolvent(Mixture mix) {
         for (String smi : mix.getPresentSpecies()) {
             if ("O".equals(smi)) continue;
-            double bpC = ChemDatabase.getInstance().getCompound(smi)
-                    .map(i -> i.boilingPointK() - 273.15).orElse(200.0);
+            var info = ChemDatabase.getInstance().getCompound(smi);
+            if (info.isEmpty() || info.get().isIonicSalt()) continue;
+            if (SolubilityHelper.isIntrinsicallySolid(smi, Mixture.ROOM_TEMP_K)) continue;
+            double bpC = info.get().boilingPointK() - 273.15;
             if (bpC <= 130.0) return true;
         }
         return false;
     }
 
-    /** 在真空干燥箱内低温脱除水分与残留低沸点溶剂，返回脱除的总摩尔数 */
+    /** 在真空干燥箱内低温脱除水分与残留低沸点溶剂（保护离子盐与固态样品本体），返回脱除的总摩尔数 */
     public double vacuumDrySample(Mixture mix) {
         if (mix == null || mix.isEmpty()) return 0.0;
         double removed = 0.0;
         double cutoffBpC = isUnderVacuum() ? 135.0 : 102.0;
+        double dryTempK = Math.max(Mixture.ROOM_TEMP_K, targetTempC + 273.15);
         for (String smi : List.copyOf(mix.getPresentSpecies())) {
-            double bpC = ChemDatabase.getInstance().getCompound(smi)
-                    .map(CompoundInfo::boilingPointK).map(k -> k - 273.15).orElse(200.0);
-            if ("O".equals(smi) || (bpC <= cutoffBpC && mix.getPresentSpecies().size() > 1)) {
+            if ("O".equals(smi)) {
+                double m = mix.getMoles(smi);
+                mix.consumeSpecies(smi, m);
+                removed += m;
+                continue;
+            }
+            var info = ChemDatabase.getInstance().getCompound(smi);
+            if (info.isEmpty() || info.get().isIonicSalt()) continue;
+            if (SolubilityHelper.isIntrinsicallySolid(smi, dryTempK)) continue;
+            double bpC = info.get().boilingPointK() - 273.15;
+            if (bpC <= cutoffBpC && mix.getPresentSpecies().size() > 1) {
                 double m = mix.getMoles(smi);
                 mix.consumeSpecies(smi, m);
                 removed += m;
@@ -113,8 +125,12 @@ public class VacuumOvenBlockEntity extends BlockEntity implements ITubingTarget 
 
     @Override
     public void validateTubingLinks() {
-        if (level == null || vacuumPumpPos == null) return;
-        if (!ITubingTarget.isVacuumSource(level, vacuumPumpPos) || !ITubingTarget.isWithinRange(worldPosition, vacuumPumpPos)) {
+        if (level == null || level.isClientSide || vacuumPumpPos == null) return;
+        if (!ITubingTarget.isWithinRange(worldPosition, vacuumPumpPos)) {
+            vacuumPumpPos = null;
+            vacuumPressurePa = Mixture.ATM_PRESSURE_PA;
+            sync();
+        } else if (level.isLoaded(vacuumPumpPos) && !ITubingTarget.isVacuumSource(level, vacuumPumpPos)) {
             vacuumPumpPos = null;
             vacuumPressurePa = Mixture.ATM_PRESSURE_PA;
             sync();

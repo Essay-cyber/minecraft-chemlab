@@ -179,9 +179,12 @@ public class LabToolItem extends Item {
                 return InteractionResult.SUCCESS;
             }
             double vol = isSyringe ? 0.25 : PIPETTE_VOLS[stack.getOrCreateTag().getInt("PipetteIdx") % PIPETTE_VOLS.length];
-            double total = flask.getMixture().getTotalMoles();
-            double ratio = Math.min(1.0, vol / Math.max(0.001, total));
-            Mixture drawn = flask.extractFraction(ratio);
+            Mixture drawn = flask.extractLiquidPhase(vol);
+            if (drawn.isEmpty()) {
+                player.displayClientMessage(Component.literal("[" + label + "] 容器内无液相可吸取（当前仅含固相或气相）")
+                        .withStyle(ChatFormatting.YELLOW), true);
+                return InteractionResult.SUCCESS;
+            }
             var unstableRep = ReagentBottleItem.sanitizeForBottle(drawn);
             if (!isSyringe) ReagentBottleItem.stripStrictPureGases(drawn);
             saveToolMixture(stack, drawn);
@@ -315,8 +318,12 @@ public class LabToolItem extends Item {
         if (be instanceof ReactionFlaskBlockEntity flask) {
             Mixture held = loadToolMixture(stack);
             if (held.isEmpty() && !flask.getMixture().isEmpty()) {
-                double ratio = Math.min(1.0, 0.10 / Math.max(0.001, flask.getMixture().getTotalMoles()));
-                Mixture scoop = flask.extractFraction(ratio);
+                Mixture scoop = flask.extractSolidPhase(0.10);
+                if (scoop.isEmpty()) {
+                    player.displayClientMessage(Component.literal("[药匙] 容器内无固相晶体，请用移液枪或试剂瓶取液")
+                            .withStyle(ChatFormatting.YELLOW), true);
+                    return InteractionResult.CONSUME;
+                }
                 var unstableRep = ReagentBottleItem.sanitizeForBottle(scoop);
                 ReagentBottleItem.stripStrictPureGases(scoop);
                 saveToolMixture(stack, scoop);
@@ -350,7 +357,11 @@ public class LabToolItem extends Item {
         }
         if (be instanceof LabVesselBlockEntity vessel && vessel.getVesselKind() == LabVesselBlock.VesselKind.PEAR_SHAPED) {
             if (vessel.getMixture().isEmpty()) return InteractionResult.CONSUME;
-            Mixture out = vessel.extractFraction(1.0);
+            Mixture out = vessel.extractSolidPhase(999.0);
+            if (out.isEmpty()) {
+                player.displayClientMessage(Component.literal("[刮刀] 茄形瓶内无固相结晶可刮取").withStyle(ChatFormatting.YELLOW), true);
+                return InteractionResult.CONSUME;
+            }
             ReagentBottleItem.stripStrictPureGases(out);
             ItemStack bottle = ReagentBottleItem.createFromMixture(out);
             if (!player.getInventory().add(bottle)) player.drop(bottle, false);

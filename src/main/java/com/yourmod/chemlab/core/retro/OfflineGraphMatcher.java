@@ -25,13 +25,21 @@ public final class OfflineGraphMatcher {
     /** 检测并芳构化 6 元单双键交替全碳环（凯库勒苯环/稠芳环），原地修改 MolGraph */
     public static int aromatizeKekuleRings(MolGraph g) {
         if (g == null || g.atoms.size() < 6 || g.bonds.size() < 6) return 0;
-        List<int[]> cycles = findSixMemberedCarbonRings(g);
+        List<int[]> cycles = findSixMemberedAromaticCandidateRings(g);
         if (cycles.isEmpty()) return 0;
+
+        Set<Long> allCandidateEdges = new HashSet<>();
+        for (int[] ring : cycles) {
+            for (int i = 0; i < 6; i++) {
+                allCandidateEdges.add(edgeKey(ring[i], ring[(i + 1) % 6]));
+            }
+        }
 
         Set<Integer> aromAtoms = new HashSet<>();
         Set<Long> aromEdges = new HashSet<>();
         int count = 0;
         for (int[] ring : cycles) {
+            if (hasExocyclicNonRingMultipleBond(g, ring, allCandidateEdges)) continue;
             boolean allSingleOrDouble = true;
             int dblCount = 0;
             int aromBondCount = 0;
@@ -53,7 +61,7 @@ public final class OfflineGraphMatcher {
                 }
             }
             if (!allSingleOrDouble) continue;
-            // 标准凯库勒环：交替 1-2-1-2-1-2，或与已芳构化环共边的稠芳环（如萘）
+            // 标准凯库勒环：交替 1-2-1-2-1-2，或与已芳构化环共边的稠芳环（如萘/喹啉）
             boolean isKekule = (dblCount == 3 && aromBondCount == 0 && hasAlternatingOrders(g, ring))
                     || (aromBondCount > 0 && (dblCount + aromBondCount >= 3));
             if (isKekule) {
@@ -76,8 +84,9 @@ public final class OfflineGraphMatcher {
                     b.order = 4;
                 }
             }
-            // 若存在第二环共边但尚未标满，再跑一轮
+            // 若存在第二环共边但尚未标满，再跑一轮（排除 1,4-萘醌等含环外双键的环）
             for (int[] ring : cycles) {
+                if (hasExocyclicNonRingMultipleBond(g, ring, allCandidateEdges)) continue;
                 int cArom = 0, cDbl = 0, cOther = 0;
                 for (int i = 0; i < 6; i++) {
                     Bond b = g.findBond(ring[i], ring[(i + 1) % 6]);
@@ -101,6 +110,71 @@ public final class OfflineGraphMatcher {
         return count;
     }
 
+    /**
+     * 将画板常见中性五价硝基 (-N(=O)=O) 与叠氮 (-N=N#N) 原地规范化为标准两性离子形式
+     * (-[N+](=O)[O-] / -N=[N+]=[N-])，避免被误判超价拦截并确保与 RDKit / DB 图同构。
+     */
+    public static int normalizePentavalentNitrogen(MolGraph g) {
+        if (g == null || g.atoms.isEmpty()) return 0;
+        int converted = 0;
+        for (int i = 0; i < g.atoms.size(); i++) {
+            Atom a = g.atoms.get(i);
+            if (!"N".equals(a.symbol) || a.charge != 0) continue;
+            if (g.bondOrderSum(i) < 4.5) continue;
+
+            List<Bond> bs = g.bondsOf(i);
+            // 1. 硝基 -N(=O)=O：恰好 2 个双键连向终端中性氧
+            List<Bond> termDblO = new ArrayList<>(2);
+            for (Bond b : bs) {
+                if (b.order != 2) continue;
+                Atom nb = g.atoms.get(b.other(i));
+                if ("O".equals(nb.symbol) && nb.charge == 0 && g.bondsOf(nb.id).size() == 1) {
+                    termDblO.add(b);
+                }
+            }
+            if (termDblO.size() == 2) {
+                Bond toIonize = termDblO.get(0);
+                Atom oAtom = g.atoms.get(toIonize.other(i));
+                toIonize.order = 1;
+                a.charge = 1;
+                a.explicitH = 0;
+                a.bracketed = true;
+                oAtom.charge = -1;
+                oAtom.explicitH = 0;
+                oAtom.bracketed = true;
+                converted++;
+                continue;
+            }
+
+            // 2. 叠氮 -N=N#N：恰好 1 个三键连向终端中性氮且 1 个双键连向另一原子
+            Bond termTrpN = null;
+            int dblCount = 0;
+            for (Bond b : bs) {
+                if (b.order == 3) {
+                    Atom nb = g.atoms.get(b.other(i));
+                    if ("N".equals(nb.symbol) && nb.charge == 0 && g.bondsOf(nb.id).size() == 1) {
+                        if (termTrpN != null) { termTrpN = null; break; }
+                        termTrpN = b;
+                    }
+                } else if (b.order == 2) {
+                    dblCount++;
+                }
+            }
+            if (termTrpN != null && dblCount == 1) {
+                Atom nTerm = g.atoms.get(termTrpN.other(i));
+                termTrpN.order = 2;
+                a.charge = 1;
+                a.explicitH = 0;
+                a.bracketed = true;
+                nTerm.charge = -1;
+                nTerm.explicitH = 0;
+                nTerm.bracketed = true;
+                converted++;
+            }
+        }
+        return converted;
+    }
+
     private static boolean hasAlternatingOrders(MolGraph g, int[] ring) {
         int prev = -1;
         for (int i = 0; i < 6; i++) {
@@ -112,8 +186,31 @@ public final class OfflineGraphMatcher {
         return true;
     }
 
-    /** 查找图中的所有 6 元全碳环（去重） */
-    private static List<int[]> findSixMemberedCarbonRings(MolGraph g) {
+    private static boolean isSixRingAromCandidate(MolGraph g, int idx) {
+        Atom a = g.atoms.get(idx);
+        if ("C".equals(a.symbol) && a.charge == 0) return true;
+        if ("N".equals(a.symbol) && (a.charge == 0 || a.charge == 1)) return true;
+        return "O".equals(a.symbol) && a.charge == 1;
+    }
+
+    /** 检查环内原子是否带有非候选芳环的环外双/三键（排除醌类、2-吡啶酮等） */
+    private static boolean hasExocyclicNonRingMultipleBond(MolGraph g, int[] ring, Set<Long> allCandidateEdges) {
+        Set<Integer> inRing = new HashSet<>(8);
+        for (int idx : ring) inRing.add(idx);
+        for (int idx : ring) {
+            for (Bond b : g.bondsOf(idx)) {
+                int other = b.other(idx);
+                if (inRing.contains(other)) continue;
+                if ((b.order == 2 || b.order == 3) && !allCandidateEdges.contains(edgeKey(idx, other))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** 查找图中的所有 6 元芳香候选环（全碳或含 N/N+/O+ 杂芳环，去重） */
+    private static List<int[]> findSixMemberedAromaticCandidateRings(MolGraph g) {
         int n = g.atoms.size();
         List<int[]> results = new ArrayList<>();
         Set<String> seen = new HashSet<>();
@@ -121,7 +218,7 @@ public final class OfflineGraphMatcher {
         boolean[] used = new boolean[n];
 
         for (int start = 0; start < n; start++) {
-            if (!"C".equals(g.atoms.get(start).symbol)) continue;
+            if (!isSixRingAromCandidate(g, start)) continue;
             path[0] = start;
             used[start] = true;
             dfsSixRing(g, start, start, 1, path, used, results, seen);
@@ -145,7 +242,7 @@ public final class OfflineGraphMatcher {
         }
         for (int nxt : g.neighborsOf(curr)) {
             if (nxt < start || used[nxt]) continue;
-            if (!"C".equals(g.atoms.get(nxt).symbol)) continue;
+            if (!isSixRingAromCandidate(g, nxt)) continue;
             used[nxt] = true;
             path[depth] = nxt;
             dfsSixRing(g, start, nxt, depth + 1, path, used, results, seen);
@@ -194,6 +291,7 @@ public final class OfflineGraphMatcher {
         if (rawGraph == null || rawGraph.atoms.isEmpty()) return Optional.empty();
         MolGraph g = rawGraph.copy();
         aromatizeKekuleRings(g);
+        normalizePentavalentNitrogen(g);
 
         // 1. 直接序列化查 DB
         String directSmi = PureJavaSmilesLayout.toSmiles(g);
@@ -312,7 +410,8 @@ public final class OfflineGraphMatcher {
             else if (ord == 4) arom++;
         }
         return at.symbol + "|" + (at.aromatic ? 1 : 0) + "|" + at.charge
-                + "|" + deg + "|" + single + "," + dbl + "," + trp + "," + arom;
+                + "|" + deg + "|" + single + "," + dbl + "," + trp + "," + arom
+                + "|" + g.implicitHydrogens(i);
     }
 
     /** 校验分子图中是否存在超价原子，返回超价原子 ID 集合（供画板实时标红） */
@@ -324,14 +423,16 @@ public final class OfflineGraphMatcher {
             double sum = g.bondOrderSum(i);
             // 芳香键按 1.5 计入；真实允许最高价态
             double maxVal = switch (a.symbol) {
-                case "C" -> a.charge != 0 ? 3.5 : 4.5;
-                case "H", "F", "Cl", "Br", "I" -> 1.5;
-                case "O" -> a.charge > 0 ? 3.5 : 2.5;
-                case "N" -> a.charge > 0 ? 4.5 : 3.5;
-                case "B" -> a.charge < 0 ? 4.5 : 3.5;
-                case "Si" -> 4.5;
-                case "P" -> 5.5;
-                case "S" -> 6.5;
+                case "C" -> a.charge != 0 ? Math.max(0.5, 4.5 - Math.abs(a.charge)) : 4.5;
+                case "H" -> a.charge != 0 ? 0.5 : 1.5;
+                case "F", "Cl", "Br", "I" -> a.charge < 0 ? 0.5 : (a.charge > 0 ? 2.5 : 1.5);
+                case "O" -> a.charge > 0 ? 3.5 : (a.charge == 0 ? 2.5 : (a.charge == -1 ? 1.5 : 0.5));
+                case "N" -> a.charge > 0 ? 4.5 : (a.charge == 0 ? 3.5 : (a.charge == -1 ? 2.5 : 1.5));
+                case "B" -> a.charge == -1 ? 4.5
+                        : (a.charge < -1 ? Math.max(0.5, 5.5 + a.charge) : (a.charge > 0 ? Math.max(0.5, 3.5 - a.charge) : 3.5));
+                case "Si" -> a.charge < 0 ? 5.5 : (a.charge > 0 ? 3.5 : 4.5);
+                case "P" -> a.charge > 0 ? 4.5 : (a.charge < 0 ? 2.5 : 5.5);
+                case "S" -> a.charge > 0 ? 5.5 : (a.charge == 0 ? 6.5 : (a.charge == -1 ? 1.5 : 0.5));
                 default -> 8.0;
             };
             if (sum > maxVal + 1e-6) {

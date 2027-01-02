@@ -2,6 +2,7 @@ package com.yourmod.chemlab.client.screen;
 
 import com.yourmod.chemlab.block.entity.VacuumFiltrationBlockEntity;
 import com.yourmod.chemlab.core.chemistry.RealisticSynthesisManager;
+import com.yourmod.chemlab.core.chemistry.SolubilityHelper;
 import com.yourmod.chemlab.core.db.ChemDatabase;
 import com.yourmod.chemlab.core.model.ChemModels.CompoundInfo;
 import com.yourmod.chemlab.core.model.Mixture;
@@ -220,8 +221,10 @@ public class VacuumFiltrationScreen extends AbstractContainerScreen<VacuumFiltra
                 Optional<CompoundInfo> infoOpt = ChemDatabase.getInstance().getCompound(smiles);
                 if (infoOpt.isPresent()) {
                     CompoundInfo c = infoOpt.get();
-                    boolean solid = c.meltingPointK() > Mixture.ROOM_TEMP_K;
-                    tips.add(Component.literal(c.nameZh() + " (" + c.formula() + ") · " + (solid ? "常温固态" : "常温液态")));
+                    boolean solid = SolubilityHelper.isIntrinsicallySolid(smiles, Mixture.ROOM_TEMP_K);
+                    boolean gas = !solid && c.isGasAt(Mixture.ROOM_TEMP_K);
+                    String phaseLabel = solid ? "常温固态" : (gas ? "常温气态" : "常温液态");
+                    tips.add(Component.literal(c.nameZh() + " (" + c.formula() + ") · " + phaseLabel));
                     tips.add(Component.literal("SMILES: " + smiles));
                     tips.add(Component.literal(String.format("物质的量: %.4f mol | 熔点: %.1f°C | 沸点: %.1f°C",
                             mol, c.meltingPointK() - 273.15, c.boilingPointK() - 273.15)));

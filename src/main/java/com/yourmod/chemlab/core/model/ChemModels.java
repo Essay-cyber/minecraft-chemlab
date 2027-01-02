@@ -23,6 +23,7 @@ public final class ChemModels {
             @Nullable String graph2d // 预计算的紧凑 2D 键线式顶点 JSON
     ) {
         public boolean isIonicSalt() {
+            if ("[Fe+2].c1cc[cH-]c1.c1cc[cH-]c1".equals(smiles)) return false; // 二茂铁为中性夹心配合物，不按离子盐处理
             return smiles.contains(".") && smiles.contains("+") && smiles.contains("-");
         }
 
@@ -31,9 +32,9 @@ public final class ChemModels {
             return !isIonicSalt() && tempK >= boilingPointK;
         }
 
-        /** 判断在给定温度下是否为固态 */
+        /** 判断在给定温度下是否为固态（升华物到达气化点后仅判定为气态） */
         public boolean isSolidAt(double tempK) {
-            return tempK < meltingPointK;
+            return !isGasAt(tempK) && tempK < meltingPointK;
         }
     }
 

@@ -137,32 +137,45 @@ public class SchlenkLineBlockEntity extends BlockEntity implements ITubingTarget
 
     @Override
     public void validateTubingLinks() {
-        if (level == null) return;
+        if (level == null || level.isClientSide) return;
         boolean changed = false;
         if (vacuumPumpPos != null) {
-            if (!ITubingTarget.isVacuumSource(level, vacuumPumpPos) || !ITubingTarget.isWithinRange(worldPosition, vacuumPumpPos)) {
+            if (!ITubingTarget.isWithinRange(worldPosition, vacuumPumpPos)) {
                 vacuumPumpPos = null;
                 vacuumPressurePa = Mixture.ATM_PRESSURE_PA;
                 changed = true;
-            } else {
-                double p = ITubingTarget.getVacuumSourcePressurePa(level, vacuumPumpPos);
-                if (Math.abs(p - vacuumPressurePa) > 1.0) { vacuumPressurePa = p; changed = true; }
+            } else if (level.isLoaded(vacuumPumpPos)) {
+                if (!ITubingTarget.isVacuumSource(level, vacuumPumpPos)) {
+                    vacuumPumpPos = null;
+                    vacuumPressurePa = Mixture.ATM_PRESSURE_PA;
+                    changed = true;
+                } else {
+                    double p = ITubingTarget.getVacuumSourcePressurePa(level, vacuumPumpPos);
+                    if (Math.abs(p - vacuumPressurePa) > 1.0) { vacuumPressurePa = p; changed = true; }
+                }
             }
         }
         if (gasCylinderPos != null) {
-            if (!(level.getBlockEntity(gasCylinderPos) instanceof GasCylinderBlockEntity cyl)
-                    || !ITubingTarget.isWithinGasRange(worldPosition, gasCylinderPos)) {
+            if (!ITubingTarget.isWithinGasRange(worldPosition, gasCylinderPos)) {
                 gasCylinderPos = null;
                 inertGasSmiles = "";
                 gasFlowing = false;
                 purgeCycles = 0;
                 changed = true;
-            } else {
-                boolean f = cyl.isValveOpen() && cyl.hasGas() && GasChemistryHelper.isInertGas(cyl.getGasSmiles());
-                if (f != gasFlowing || !cyl.getGasSmiles().equals(inertGasSmiles)) {
-                    inertGasSmiles = cyl.getGasSmiles();
-                    gasFlowing = f;
+            } else if (level.isLoaded(gasCylinderPos)) {
+                if (!(level.getBlockEntity(gasCylinderPos) instanceof GasCylinderBlockEntity cyl)) {
+                    gasCylinderPos = null;
+                    inertGasSmiles = "";
+                    gasFlowing = false;
+                    purgeCycles = 0;
                     changed = true;
+                } else {
+                    boolean f = cyl.isValveOpen() && cyl.hasGas() && GasChemistryHelper.isInertGas(cyl.getGasSmiles());
+                    if (f != gasFlowing || !cyl.getGasSmiles().equals(inertGasSmiles)) {
+                        inertGasSmiles = cyl.getGasSmiles();
+                        gasFlowing = f;
+                        changed = true;
+                    }
                 }
             }
         }

@@ -1,4 +1,4 @@
-# ChemLab 有机化学实验室 v1.0.0
+# ChemLab 有机化学实验室 v1.0.1
 
 面向 **Minecraft 1.20.1 · Forge 47.3.0 · Java 17** 的硬核有机化学与合成实验室模组。
 
@@ -11,18 +11,18 @@
 
 ## 安装与升级
 
-1. 从本仓库 [Releases](https://github.com/Essay-cyber/minecraft-chemlab/releases) 页面下载 `chemlab-1.0.0.jar`。
-2. 关闭游戏，将旧版本 JAR 移出 `mods/` 目录，放入 `chemlab-1.0.0.jar`。
+1. 从本仓库 [Releases](https://github.com/Essay-cyber/minecraft-chemlab/releases) 页面下载 `chemlab-1.0.1.jar`。
+2. 关闭游戏，将旧版本 JAR 移出 `mods/` 目录，放入 `chemlab-1.0.1.jar`。
 3. 联机游玩时请确保客户端与服务端同步更新。
 4. **旧存档无损升级**：首次载入旧存档时会自动增量同步内置反应库、修复结构图与历史占位符化合物名称，并重建产物倒排索引；无需手动删除 `reactions.db`。
 
 ## 配套实验地图
 
-本仓库内置了配套演示/实验存档：[`maps/Essay的有机实验室.zip`](maps/Essay的有机实验室.zip)（同时作为 Release `v1.0.0` 附件提供下载）。
+本仓库内置了配套演示/实验存档：[`maps/Essay的有机实验室.zip`](maps/Essay的有机实验室.zip)（同时作为 Release `v1.0.1` 附件提供下载）。
 
 解压后将存档文件夹放入 `.minecraft/saves/` 目录即可直接进入体验完整实验室布局与仪器搭建。
 
-## v1.0.0 核心特性
+## v1.0.1 核心特性
 
 - **庞大且严格守恒的化学反应库**：内置 **1,679 种化合物**与 **3,939 条原子/电荷全守恒反应**，支持 `reaction_products` 倒排索引与并行耦合平衡结算。
 - **RDKit 实时机理推演引擎**：内置 **1,181 条**有机反应模板，覆盖亲核/亲电取代与加成、消除、重排、周环反应、卡宾生成与加成、碳负离子/大位阻非亲核碱（LDA、`t-BuLi` 等）、碳酸酯酯交换、卤代酚/酚盐分子内 Williamson 关环及过渡金属催化偶联。
@@ -51,7 +51,7 @@
 .\gradlew.bat build
 ```
 
-构建产物位于 `build/libs/chemlab-1.0.0.jar`。如需手动审计内置反应库（需安装 RDKit）：
+构建产物位于 `build/libs/chemlab-1.0.1.jar`。如需手动审计内置反应库（需安装 RDKit）：
 
 ```powershell
 python tools/audit_db.py src/main/resources/data/chemlab/reactions.db discrepancies.csv

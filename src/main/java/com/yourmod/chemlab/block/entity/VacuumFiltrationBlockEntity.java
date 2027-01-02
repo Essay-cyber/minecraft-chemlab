@@ -196,9 +196,7 @@ public class VacuumFiltrationBlockEntity extends BlockEntity implements MenuProv
     }
 
     public static boolean isSolidSpecies(String smiles, double tempK) {
-        return ChemDatabase.getInstance().getCompound(smiles)
-                .map(c -> c.meltingPointK() > tempK)
-                .orElse(false);
+        return SolubilityHelper.isIntrinsicallySolid(smiles, tempK);
     }
 
     public boolean hasWetSolventInCake() {
@@ -309,13 +307,18 @@ public class VacuumFiltrationBlockEntity extends BlockEntity implements MenuProv
     public void validateTubingLinks() {
         if (level == null || level.isClientSide) return;
         if (vacuumPumpPos != null) {
-            if (!ITubingTarget.isWithinRange(worldPosition, vacuumPumpPos)
-                    || !ITubingTarget.isVacuumSource(level, vacuumPumpPos)) {
+            if (!ITubingTarget.isWithinRange(worldPosition, vacuumPumpPos)) {
                 vacuumPumpPos = null;
                 vacuumPressurePa = Mixture.ATM_PRESSURE_PA;
                 syncToClient();
-            } else {
-                onVacuumPumpUpdated(ITubingTarget.getVacuumSourcePressurePa(level, vacuumPumpPos));
+            } else if (level.isLoaded(vacuumPumpPos)) {
+                if (!ITubingTarget.isVacuumSource(level, vacuumPumpPos)) {
+                    vacuumPumpPos = null;
+                    vacuumPressurePa = Mixture.ATM_PRESSURE_PA;
+                    syncToClient();
+                } else {
+                    onVacuumPumpUpdated(ITubingTarget.getVacuumSourcePressurePa(level, vacuumPumpPos));
+                }
             }
         }
     }

@@ -138,8 +138,13 @@ public class VacuumPumpBlockEntity extends BlockEntity implements MenuProvider {
         var it = linkedTargets.iterator();
         while (it.hasNext()) {
             BlockPos targetPos = it.next();
-            if (!ITubingTarget.isWithinRange(worldPosition, targetPos)
-                    || !(level.getBlockEntity(targetPos) instanceof ITubingTarget target)
+            if (!ITubingTarget.isWithinRange(worldPosition, targetPos)) {
+                it.remove();
+                pruned = true;
+                continue;
+            }
+            if (!level.isLoaded(targetPos)) continue;
+            if (!(level.getBlockEntity(targetPos) instanceof ITubingTarget target)
                     || !worldPosition.equals(target.getVacuumPumpPos())) {
                 it.remove();
                 pruned = true;
@@ -150,8 +155,13 @@ public class VacuumPumpBlockEntity extends BlockEntity implements MenuProvider {
         var cit = linkedCoolingTargets.iterator();
         while (cit.hasNext()) {
             BlockPos targetPos = cit.next();
-            if (!ITubingTarget.isWithinRange(worldPosition, targetPos)
-                    || !(level.getBlockEntity(targetPos) instanceof ITubingTarget target)
+            if (!ITubingTarget.isWithinRange(worldPosition, targetPos)) {
+                cit.remove();
+                pruned = true;
+                continue;
+            }
+            if (!level.isLoaded(targetPos)) continue;
+            if (!(level.getBlockEntity(targetPos) instanceof ITubingTarget target)
                     || !worldPosition.equals(target.getCoolingWaterPos())) {
                 cit.remove();
                 pruned = true;

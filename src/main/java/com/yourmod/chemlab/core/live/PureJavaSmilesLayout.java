@@ -125,7 +125,7 @@ public final class PureJavaSmilesLayout {
             if (a.bracketed) {
                 return Math.max(0, a.explicitH);
             }
-            int std = defaultValence(a.symbol);
+            int std = defaultValenceForCharge(a.symbol, a.charge);
             if (std <= 0) return 0;
             double orderSum = bondOrderSum(atomId);
             int used = (int) Math.ceil(orderSum - 1e-6);
@@ -389,7 +389,7 @@ public final class PureJavaSmilesLayout {
     private static void emitSmilesDfs(MolGraph g, int u, int p, boolean[] vis, Set<Long> treeEdges,
                                       Map<Integer, List<int[]>> ringLabels, StringBuilder sb) {
         vis[u] = true;
-        sb.append(formatAtomSmiles(g.atoms.get(u)));
+        sb.append(formatAtomSmiles(g, g.atoms.get(u)));
         List<int[]> rls = ringLabels.get(u);
         if (rls != null) {
             for (int[] rl : rls) {
@@ -425,16 +425,18 @@ public final class PureJavaSmilesLayout {
         return bothArom ? "-" : "";
     }
 
-    private static String formatAtomSmiles(Atom a) {
+    private static String formatAtomSmiles(MolGraph g, Atom a) {
         boolean organic = Set.of("B", "C", "N", "O", "P", "S", "F", "Cl", "Br", "I").contains(a.symbol);
         if (organic && !a.bracketed && a.charge == 0) {
             return a.aromatic ? a.symbol.toLowerCase(Locale.ROOT) : a.symbol;
         }
         StringBuilder sb = new StringBuilder("[");
         sb.append(a.aromatic ? a.symbol.toLowerCase(Locale.ROOT) : a.symbol);
-        if (a.explicitH > 0) {
+        int hCount = a.bracketed ? Math.max(0, a.explicitH)
+                : (a.explicitH >= 0 ? a.explicitH : g.implicitHydrogens(a.id));
+        if (hCount > 0) {
             sb.append('H');
-            if (a.explicitH > 1) sb.append(a.explicitH);
+            if (hCount > 1) sb.append(hCount);
         }
         if (a.charge != 0) {
             sb.append(a.charge > 0 ? '+' : '-');
@@ -503,9 +505,29 @@ public final class PureJavaSmilesLayout {
 
         double bpK;
         double mpK;
-        if (hasCharge && (counts.containsKey("Na") || counts.containsKey("K") || counts.containsKey("Mg"))) {
-            bpK = 780.0;
-            mpK = 520.0;
+        double density = 0.78 + 0.03 * polarAtoms + 0.025 * aromCount + 0.18 * halogens + (hasCharge ? 0.45 : 0.0);
+        density = Math.round(Math.max(0.62, Math.min(2.2, density)) * 100.0) / 100.0;
+
+        boolean isIonicSalt = smiles.contains(".") && smiles.contains("+") && smiles.contains("-");
+        boolean hasMetal = counts.containsKey("Na") || counts.containsKey("K") || counts.containsKey("Li")
+                || counts.containsKey("Mg") || counts.containsKey("Ca") || counts.containsKey("Ba")
+                || counts.containsKey("Al") || counts.containsKey("Zn") || counts.containsKey("Fe")
+                || counts.containsKey("Cu") || counts.containsKey("Ag") || counts.containsKey("Mn")
+                || counts.containsKey("Sn") || counts.containsKey("Pd") || counts.containsKey("Pt");
+        if (isIonicSalt || (hasCharge && hasMetal)) {
+            if (cCount == 0) {
+                bpK = 1050.0;
+                mpK = 620.0;
+                density = Math.max(density, 1.85);
+            } else if (hasMetal) {
+                bpK = 780.0;
+                mpK = 520.0;
+                density = Math.max(density, 1.30);
+            } else {
+                bpK = 660.0;
+                mpK = 430.0;
+                density = Math.max(density, 1.18);
+            }
         } else {
             bpK = 225.0 + 18.5 * Math.pow(Math.max(1, heavy), 0.72)
                     + 36.0 * ohNhCount + 14.0 * polarAtoms + 4.5 * aromCount + 12.0 * halogens;
@@ -514,9 +536,6 @@ public final class PureJavaSmilesLayout {
                     155.0 + 11.0 * heavy + 22.0 * ohNhCount + 8.0 * aromCount));
             mpK = Math.round(mpK * 10.0) / 10.0;
         }
-
-        double density = 0.78 + 0.03 * polarAtoms + 0.025 * aromCount + 0.18 * halogens + (hasCharge ? 0.45 : 0.0);
-        density = Math.round(Math.max(0.62, Math.min(2.2, density)) * 100.0) / 100.0;
 
         int colorRgb = estimateColorRgb(nitroCount, aromCount, counts, mpK, hasCharge);
         String nameZh = (preferredNameZh != null && !preferredNameZh.isBlank())
@@ -650,20 +669,24 @@ public final class PureJavaSmilesLayout {
 
         if (!rings.isEmpty()) {
             placeRegularRing(rings.get(0), x, y, placed);
-            // 迭代放置与已放置原子共享边或顶点的并环 / 螺环
+            // 迭代放置与已放置原子共享边或顶点的并环 / 螺环（含进展判定与上限守卫，杜绝非相邻双点死循环）
             boolean progress = true;
-            while (progress) {
+            int guard = 0;
+            int maxIter = rings.size() * 2 + 4;
+            while (progress && guard++ < maxIter) {
                 progress = false;
                 for (int[] ring : rings) {
                     int placedCnt = 0;
                     for (int v : ring) if (placed[v]) placedCnt++;
                     if (placedCnt == ring.length || placedCnt == 0) continue;
                     if (placedCnt == 2) {
-                        placeFusedRing(ring, x, y, placed);
-                        progress = true;
+                        if (placeFusedRing(ring, x, y, placed)) {
+                            progress = true;
+                        }
                     } else if (placedCnt == 1) {
-                        placeSpiroRing(ring, x, y, placed);
-                        progress = true;
+                        if (placeSpiroRing(ring, x, y, placed)) {
+                            progress = true;
+                        }
                     }
                 }
             }
@@ -1272,7 +1295,7 @@ public final class PureJavaSmilesLayout {
         }
     }
 
-    private static void placeFusedRing(int[] ring, double[] x, double[] y, boolean[] placed) {
+    private static boolean placeFusedRing(int[] ring, double[] x, double[] y, boolean[] placed) {
         int m = ring.length;
         // 找到相邻的两个已放置节点 (ring[i], ring[(i+1)%m])
         int idxA = -1, idxB = -1;
@@ -1284,7 +1307,7 @@ public final class PureJavaSmilesLayout {
                 break;
             }
         }
-        if (idxA < 0) return;
+        if (idxA < 0) return false;
         int a = ring[idxA], b = ring[idxB];
         double mx = (x[a] + x[b]) * 0.5;
         double my = (y[a] + y[b]) * 0.5;
@@ -1317,6 +1340,7 @@ public final class PureJavaSmilesLayout {
         while (step < -Math.PI) step += 2.0 * Math.PI;
         double dir = step >= 0 ? 1.0 : -1.0;
 
+        boolean placedAny = false;
         for (int k = 1; k < m; k++) {
             int pos = (idxA + k) % m;
             if (!placed[ring[pos]]) {
@@ -1324,28 +1348,56 @@ public final class PureJavaSmilesLayout {
                 x[ring[pos]] = cx + r * Math.cos(ang);
                 y[ring[pos]] = cy + r * Math.sin(ang);
                 placed[ring[pos]] = true;
+                placedAny = true;
             }
         }
+        return placedAny;
     }
 
-    private static void placeSpiroRing(int[] ring, double[] x, double[] y, boolean[] placed) {
+    private static boolean placeSpiroRing(int[] ring, double[] x, double[] y, boolean[] placed) {
         int m = ring.length;
         int anchorIdx = -1;
         for (int i = 0; i < m; i++) {
             if (placed[ring[i]]) { anchorIdx = i; break; }
         }
-        if (anchorIdx < 0) return;
+        if (anchorIdx < 0) return false;
         int a = ring[anchorIdx];
         double r = BOND_LEN / (2.0 * Math.sin(Math.PI / m));
-        double cx = x[a] + r;
-        double cy = y[a];
+        // 沿远离已有已放置原子质心的方向向外展开，避免螺环与左侧原环重叠
+        double existingCx = 0.0, existingCy = 0.0;
+        int otherCnt = 0;
+        for (int i = 0; i < placed.length; i++) {
+            if (placed[i] && i != a) {
+                existingCx += x[i];
+                existingCy += y[i];
+                otherCnt++;
+            }
+        }
+        double dirAngle = 0.0;
+        if (otherCnt > 0) {
+            existingCx /= otherCnt;
+            existingCy /= otherCnt;
+            double ox = x[a] - existingCx;
+            double oy = y[a] - existingCy;
+            if (Math.hypot(ox, oy) >= 1e-4) {
+                dirAngle = Math.atan2(oy, ox);
+            }
+        }
+        double cx = x[a] + r * Math.cos(dirAngle);
+        double cy = y[a] + r * Math.sin(dirAngle);
+        double startAngle = dirAngle + Math.PI;
+        boolean placedAny = false;
         for (int k = 1; k < m; k++) {
             int pos = (anchorIdx + k) % m;
-            double ang = Math.PI + k * (2.0 * Math.PI / m);
-            x[ring[pos]] = cx + r * Math.cos(ang);
-            y[ring[pos]] = cy + r * Math.sin(ang);
-            placed[ring[pos]] = true;
+            if (!placed[ring[pos]]) {
+                double ang = startAngle + k * (2.0 * Math.PI / m);
+                x[ring[pos]] = cx + r * Math.cos(ang);
+                y[ring[pos]] = cy + r * Math.sin(ang);
+                placed[ring[pos]] = true;
+                placedAny = true;
+            }
         }
+        return placedAny;
     }
 
     /** 将通过单键挂载到 anchorAtom 上的独立环按正多边形向外排布 */
@@ -1393,9 +1445,11 @@ public final class PureJavaSmilesLayout {
         for (int v : seedRing) {
             if (v != anchorAtom) q.add(v);
         }
-        // 传播与之共边（稠环，如 1,1'-联萘）或共点（螺环）的其他小环
+        // 传播与之共边（稠环，如 1,1'-联萘）或共点（螺环）的其他小环（含进展判定与上限守卫）
         boolean progress = true;
-        while (progress) {
+        int guard = 0;
+        int maxIter = rings.size() * 2 + 4;
+        while (progress && guard++ < maxIter) {
             progress = false;
             for (int[] ring : rings) {
                 int placedCnt = 0;
@@ -1404,19 +1458,21 @@ public final class PureJavaSmilesLayout {
                 if (placedCnt == 2) {
                     boolean[] before = new boolean[ring.length];
                     for (int i = 0; i < ring.length; i++) before[i] = placed[ring[i]];
-                    placeFusedRing(ring, x, y, placed);
-                    for (int i = 0; i < ring.length; i++) {
-                        if (!before[i] && placed[ring[i]]) q.add(ring[i]);
+                    if (placeFusedRing(ring, x, y, placed)) {
+                        for (int i = 0; i < ring.length; i++) {
+                            if (!before[i] && placed[ring[i]]) q.add(ring[i]);
+                        }
+                        progress = true;
                     }
-                    progress = true;
                 } else if (placedCnt == 1) {
                     boolean[] before = new boolean[ring.length];
                     for (int i = 0; i < ring.length; i++) before[i] = placed[ring[i]];
-                    placeSpiroRing(ring, x, y, placed);
-                    for (int i = 0; i < ring.length; i++) {
-                        if (!before[i] && placed[ring[i]]) q.add(ring[i]);
+                    if (placeSpiroRing(ring, x, y, placed)) {
+                        for (int i = 0; i < ring.length; i++) {
+                            if (!before[i] && placed[ring[i]]) q.add(ring[i]);
+                        }
+                        progress = true;
                     }
-                    progress = true;
                 }
             }
         }
@@ -1543,6 +1599,19 @@ public final class PureJavaSmilesLayout {
 
     private static boolean ringsCapReached(List<int[]> out) {
         return out.size() >= 16;
+    }
+
+    public static int defaultValenceForCharge(String symbol, int charge) {
+        if (charge == 0) return defaultValence(symbol);
+        return switch (symbol) {
+            case "C" -> Math.max(0, 4 - Math.abs(charge));
+            case "Si" -> charge > 0 ? Math.max(0, 4 - charge) : (charge == -1 ? 3 : 0);
+            case "N", "P" -> charge > 0 ? (charge == 1 ? 4 : Math.max(0, 5 - charge)) : Math.max(0, 3 + charge);
+            case "O", "S" -> charge > 0 ? (charge == 1 ? 3 : Math.max(0, 4 - charge)) : Math.max(0, 2 + charge);
+            case "B" -> charge == -1 ? 4 : (charge < -1 ? Math.max(0, 5 + charge) : Math.max(0, 3 - charge));
+            case "F", "Cl", "Br", "I" -> charge < 0 ? 0 : (charge == 1 ? 2 : 0);
+            default -> 0;
+        };
     }
 
     private static int defaultValence(String sym) {

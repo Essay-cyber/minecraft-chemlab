@@ -41,6 +41,7 @@ public class GloveboxControlPacket {
         ctx.enqueueWork(() -> {
             ServerPlayer player = ctx.getSender();
             if (player == null) return;
+            if (!player.level().isLoaded(msg.pos)) return;
             if (player.distanceToSqr(msg.pos.getX() + 0.5, msg.pos.getY() + 1.5, msg.pos.getZ() + 0.5) > 169.0) return;
             if (!(player.level().getBlockEntity(msg.pos) instanceof GloveboxBlockEntity gb)) return;
 

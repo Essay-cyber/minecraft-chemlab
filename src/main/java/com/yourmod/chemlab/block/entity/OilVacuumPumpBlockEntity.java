@@ -114,11 +114,15 @@ public class OilVacuumPumpBlockEntity extends BlockEntity {
                 level.setBlock(worldPosition, state, Block.UPDATE_ALL);
             }
             double p = getTargetPressurePa();
-            linkedTargets.removeIf(tp -> !(level.getBlockEntity(tp) instanceof ITubingTarget));
-            for (BlockPos tp : List.copyOf(linkedTargets)) {
-                if (level.getBlockEntity(tp) instanceof ITubingTarget target) {
-                    target.onVacuumPumpUpdated(p);
+            var it = linkedTargets.iterator();
+            while (it.hasNext()) {
+                BlockPos tp = it.next();
+                if (!level.isLoaded(tp)) continue;
+                if (!(level.getBlockEntity(tp) instanceof ITubingTarget target)) {
+                    it.remove();
+                    continue;
                 }
+                target.onVacuumPumpUpdated(p);
             }
             level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_ALL);
         }

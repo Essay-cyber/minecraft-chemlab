@@ -8,6 +8,7 @@ import com.yourmod.chemlab.core.chemistry.RealisticSynthesisManager;
 import com.yourmod.chemlab.core.chemistry.UnstableSpeciesHelper;
 import com.yourmod.chemlab.core.chemistry.ReactionEquilibrium;
 import com.yourmod.chemlab.core.chemistry.FlaskProcesses;
+import com.yourmod.chemlab.core.chemistry.ReactorPhaseModel;
 import com.yourmod.chemlab.core.model.AcidCatalysisRules;
 import com.yourmod.chemlab.core.chemistry.SolubilityHelper;
 import com.yourmod.chemlab.core.db.ChemDatabase;
@@ -111,6 +112,8 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
     protected boolean equilibriumReached = false;
     @Nullable
     protected String equilibriumHint = null;
+    protected double syncedEquilibriumK = -1.0;
+    protected double syncedQuotientQ = -1.0;
     protected int tickCounter = 0;
     private boolean tickStaggered = false;
     private int photochemScanCooldown = 0;
@@ -119,8 +122,18 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
     protected int cachedLiquidColor = 0xFFFFFF;
     protected boolean isReactingClient = false;
     protected boolean liveLookupInProgress = false;
-    /** 固液溶解进度 [0.0, 1.0]：刚倒入固体时为 0.45，自然溶解/磁力搅拌/加热可渐进达 1.0，玻璃棒搅拌可瞬间助溶至 1.0 */
+    /** 固液溶解进度 [0.0, 1.0]：兼容汇总字段，底层按物种独立存储在 speciesDissolution */
     protected double dissolutionProgress = 1.0;
+    /** 各固态物种独立溶解进度 [0.0, 1.0]，避免新倒入固体把已溶好的其他物种进度打回 0.45 */
+    protected final java.util.Map<String, Double> speciesDissolution = new java.util.LinkedHashMap<>();
+    /** 密闭状态下背景空气基准压强与参考温度（不含当前自由顶空气体分压） */
+    protected double sealedBasePressurePa = Mixture.ATM_PRESSURE_PA;
+    protected double sealedRefTempK = Mixture.ROOM_TEMP_K;
+    /** 当前多相反应动力学/传质提示（供客户端界面展示） */
+    protected String phaseKineticsHint = "";
+    private transient ReactorPhaseModel.PhaseSnapshot cachedPhaseSnapshot = null;
+    private transient int cachedPhaseKey = 0;
+    private transient long cachedPhaseTime = -1L;
 
     public ReactionFlaskBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -174,7 +187,7 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
 
         if (Math.abs(oldTemp - targetTemp) >= 0.35) {
             double diff = targetTemp - oldTemp;
-            double heatCapacity = GLASS_HEAT_CAPACITY_J_K + be.mixture.getTotalMoles() * DEFAULT_MOLAR_CP;
+            double heatCapacity = be.computeEffectiveHeatCapacity(be.getPhaseSnapshot(), oldTemp, targetTemp);
             double stepK;
             if (diff > 0) {
                 // 真实电热套功率 + 体系热容升温（装液越多升温越平稳，开磁力搅拌加快对流传热 1.4~1.7×）
@@ -201,12 +214,21 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
             }
             be.mixture.setTemperatureK(nextTemp);
             visualChanged = true;
-            // 每次温度变化都检查反应温区，防止停在反应门槛处休眠漏触发
-
             // 温变 >= 2.0K 或抵达目标温度时才重查反应库，避免升降温期间每 tick 冗余查询
             if (Math.abs(nextTemp - be.lastQueriedTempK) >= 2.0
                     || (Math.abs(nextTemp - targetTemp) < 0.35 && nextTemp != be.lastQueriedTempK)) {
                 be.queryDirty = true;
+            }
+        }
+
+        // 密闭容器实时同步真实总气压（背景气热胀 + 顶空理想气体 + 液相饱和蒸气压）与过压预警/爆炸
+        if (be.isEffectivelySealed() && !be.mixture.isEmpty()) {
+            double prevP = be.mixture.getPressurePa();
+            if (!be.recalculateSealedPressureAndCheckBurst((ServerLevel) level, pos)) {
+                return; // 已发生真实过压爆釜
+            }
+            if (Math.abs(be.mixture.getPressurePa() - prevP) > 2500.0) {
+                visualChanged = true;
             }
         }
 
@@ -270,18 +292,211 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
         return MAX_SAFE_PRESSURE_PA;
     }
 
-    /** 由高压气体钢瓶对密闭容器执行稳压充压 */
-    public void pressurizeFromCylinder(double targetOutletPa) {
-        if (!isEffectivelySealed()) return;
-        double cap = isHighPressureVessel() ? (getMaxSafePressurePa() * 0.85) : 300_000.0;
-        double goal = Math.max(Mixture.ATM_PRESSURE_PA, Math.min(cap, targetOutletPa));
-        double cur = mixture.getPressurePa();
-        if (cur < goal - 1000.0) {
-            double step = Math.max(40_000.0, (goal - cur) * 0.35);
-            mixture.setPressurePa(Math.min(goal, cur + step));
-            queryDirty = true;
-            syncToClient();
+    /** 容器标称内部容积（L）：圆底烧瓶 0.50 L，高压反应釜 1.00 L */
+    public double getVesselVolumeLiters() {
+        return 0.50;
+    }
+
+    /** 获取当前实时四相快照（按组分/温压/溶解进度指纹懒缓存，零每帧重复解算开销） */
+    public ReactorPhaseModel.PhaseSnapshot getPhaseSnapshot() {
+        int key = mixture.getMolesView().hashCode();
+        key = 31 * key + Double.hashCode(Math.round(mixture.getTemperatureK() * 10.0) / 10.0);
+        key = 31 * key + Double.hashCode(Math.round(mixture.getPressurePa() / 1000.0));
+        key = 31 * key + speciesDissolution.hashCode();
+        key = 31 * key + Double.hashCode(dissolutionProgress);
+        if (cachedPhaseSnapshot == null || cachedPhaseKey != key) {
+            cachedPhaseSnapshot = ReactorPhaseModel.resolve(mixture, speciesDissolution, getVesselVolumeLiters());
+            cachedPhaseKey = key;
+            cachedPhaseTime = System.nanoTime();
         }
+        return cachedPhaseSnapshot;
+    }
+
+    protected void invalidatePhaseCache() {
+        cachedPhaseSnapshot = null;
+        cachedPhaseKey = 0;
+    }
+
+    public String getPhaseKineticsHint() {
+        return phaseKineticsHint;
+    }
+
+    public java.util.Map<String, Double> getSpeciesDissolutionView() {
+        return java.util.Collections.unmodifiableMap(speciesDissolution);
+    }
+
+    /** 计算分相热容（固/液/气差异 + 主组分熔点/凝固点相变潜热缓冲） */
+    protected double computeEffectiveHeatCapacity(ReactorPhaseModel.PhaseSnapshot snap, double oldTemp, double targetTemp) {
+        double baseCp = GLASS_HEAT_CAPACITY_J_K
+                + snap.solidMoles() * 55.0
+                + snap.liquidMoles() * 78.0
+                + snap.gasMoles() * 29.0;
+        double minT = Math.min(oldTemp, targetTemp) - 2.0;
+        double maxT = Math.max(oldTemp, targetTemp) + 2.0;
+        for (Map.Entry<String, Double> e : mixture.getMolesView().entrySet()) {
+            if (e.getValue() < 0.08) continue;
+            Optional<CompoundInfo> infoOpt = ChemDatabase.getInstance().getCompound(e.getKey());
+            if (infoOpt.isEmpty() || infoOpt.get().isIonicSalt()) continue;
+            double mp = infoOpt.get().meltingPointK();
+            if (mp >= 150.0 && mp <= 800.0 && Math.abs(oldTemp - mp) <= 2.0 && mp >= minT && mp <= maxT) {
+                return baseCp * 2.6;
+            }
+        }
+        return baseCp;
+    }
+
+    /** 根据四相快照重新计算密闭容器真实总气压（背景气热胀 + 顶空理想气体 + 液相饱和蒸气压） */
+    public double recalculateSealedPressure() {
+        if (!isEffectivelySealed()) {
+            return mixture.getPressurePa();
+        }
+        invalidatePhaseCache();
+        ReactorPhaseModel.PhaseSnapshot snap = ReactorPhaseModel.resolve(mixture, speciesDissolution, getVesselVolumeLiters());
+        double nextP = ReactorPhaseModel.computeSealedPressurePa(
+                snap, mixture.getTemperatureK(), sealedBasePressurePa, sealedRefTempK, getVesselVolumeLiters());
+        mixture.setPressurePa(nextP);
+        invalidatePhaseCache();
+        return nextP;
+    }
+
+    /** 同步密闭气压并执行过压预警与爆釜判定（返回 false 表示容器已炸毁） */
+    protected boolean recalculateSealedPressureAndCheckBurst(ServerLevel level, BlockPos pos) {
+        double p = recalculateSealedPressure();
+        double maxSafe = getMaxSafePressurePa();
+        if (p > maxSafe) {
+            level.explode(null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                    isHighPressureVessel() ? 3.5f : 2.0f, Level.ExplosionInteraction.BLOCK);
+            return false;
+        }
+        if (p >= maxSafe * 0.80 && (level.getGameTime() / PROCESS_INTERVAL_TICKS) % 3 == 0) {
+            net.minecraft.network.chat.Component warn = net.minecraft.network.chat.Component.literal(
+                    String.format("[超压危险警告] 容器内压已达 %.2f MPa (安全上限 %.2f MPa)，请立即泄压或降温！",
+                            p / 1_000_000.0, maxSafe / 1_000_000.0))
+                    .withStyle(net.minecraft.ChatFormatting.RED);
+            AABB alertBox = new AABB(pos).inflate(10.0);
+            for (Player pl : level.getEntitiesOfClass(Player.class, alertBox)) {
+                pl.displayClientMessage(warn, true);
+            }
+        }
+        return true;
+    }
+
+    /** 放空阀按压差真实排出顶空自由气体，返回实际排出的总摩尔数 */
+    public double ventExcessHeadspaceGas(double targetPressurePa) {
+        double safeTarget = Math.max(100.0, targetPressurePa);
+        invalidatePhaseCache();
+        ReactorPhaseModel.PhaseSnapshot snap = getPhaseSnapshot();
+        double curP = mixture.getPressurePa();
+        double vented = 0.0;
+
+        if (curP > safeTarget + 1000.0 && snap.gasMoles() > Mixture.EPSILON_MOLES) {
+            double releaseFrac;
+            if (safeTarget <= Mixture.ATM_PRESSURE_PA + 5000.0) {
+                // 放空至常压：仅保留溶解在液相中的量与极少常压顶空残气（≤0.02 mol）
+                double keepGas = Math.min(0.02, snap.gasMoles());
+                releaseFrac = Math.max(0.0, Math.min(1.0, (snap.gasMoles() - keepGas) / snap.gasMoles()));
+            } else {
+                releaseFrac = Math.max(0.0, Math.min(0.98,
+                        (curP - safeTarget) / Math.max(1.0, curP - Mixture.ATM_PRESSURE_PA * 0.2)));
+            }
+            for (Map.Entry<String, Double> e : snap.gasMap().entrySet()) {
+                double take = e.getValue() * releaseFrac;
+                if (take > Mixture.EPSILON_MOLES) {
+                    mixture.consumeSpecies(e.getKey(), take);
+                    vented += take;
+                }
+            }
+        }
+
+        // 2. 高温超压饱和蒸气泄压：真实闪蒸排出一部分液相蒸汽并降温至目标压强对应泡点，避免压力下一秒弹回
+        snap = getPhaseSnapshot();
+        if (snap.hasLiquid()) {
+            double curTempK = mixture.getTemperatureK();
+            double targetBpK = ReactorPhaseModel.computeHeterogeneousBubblePointK(snap, safeTarget);
+            if (targetBpK < 1200.0 && targetBpK < curTempK - 1.0) {
+                double excessK = curTempK - targetBpK;
+                double cp = computeEffectiveHeatCapacity(snap, curTempK, targetBpK);
+                double flashBudget = Math.min(snap.liquidMoles() * 0.30,
+                        Math.max(0.02, (excessK * cp) / (10.6 * 8.314 * Math.max(200.0, targetBpK))));
+                Map<String, Double> flashed = snap.twoLiquidPhases()
+                        ? ReactorPhaseModel.computeHeterogeneousVapor(snap, curTempK, safeTarget, flashBudget, 1.0)
+                        : FlaskProcesses.vapor(vaporSources(), curTempK, flashBudget, 1.0);
+                for (Map.Entry<String, Double> e : flashed.entrySet()) {
+                    double take = Math.min(mixture.getMoles(e.getKey()), e.getValue());
+                    if (take > Mixture.EPSILON_MOLES) {
+                        mixture.consumeSpecies(e.getKey(), take);
+                        vented += take;
+                    }
+                }
+                mixture.setTemperatureK(targetBpK);
+                invalidatePhaseCache();
+            }
+        }
+
+        sealedBasePressurePa = safeTarget;
+        sealedRefTempK = mixture.getTemperatureK();
+        mixture.setPressurePa(safeTarget);
+        invalidatePhaseCache();
+        queryDirty = true;
+        recomputeClientColor();
+        syncToClient();
+        return vented;
+    }
+
+    /**
+     * 由高压气体钢瓶向容器真实通气：
+     * - 密闭容器：按目标出口表压与当前容器压力的压差计算所需顶空气体摩尔数，真实写入 mixture 并重新计算总压（含 N2/Ar 惰性气！）
+     * - 敞口容器：反应性气体按液相溶解上限 + 气膜缓冲封顶，不无限堆积
+     * @return 实际进入容器的气体摩尔数
+     */
+    public double feedGasWithPressureLimit(String smiles, double maxFlowMol, double targetOutletPa) {
+        if (smiles == null || smiles.isBlank() || maxFlowMol <= Mixture.EPSILON_MOLES) return 0.0;
+        if (isEffectivelySealed()) {
+            double cap = isHighPressureVessel() ? (getMaxSafePressurePa() * 0.88) : 300_000.0;
+            double goalPa = Math.max(Mixture.ATM_PRESSURE_PA, Math.min(cap, targetOutletPa));
+            double curPa = mixture.getPressurePa();
+            if (curPa >= goalPa - 2000.0) {
+                return 0.0;
+            }
+            ReactorPhaseModel.PhaseSnapshot snap = getPhaseSnapshot();
+            double neededMol = ReactorPhaseModel.molesForDeltaPressurePa(
+                    goalPa - curPa, mixture.getTemperatureK(), snap.headspaceVolumeL());
+            double actual = Math.min(maxFlowMol, neededMol);
+            if (actual <= Mixture.EPSILON_MOLES) {
+                return 0.0;
+            }
+            this.activeGasSmilesSet.add(smiles);
+            this.activeGasSmiles = smiles;
+            this.gasSupplyActive = true;
+            mixture.addSpecies(smiles, actual, Mixture.ROOM_TEMP_K);
+            recalculateSealedPressure();
+            markChemistryDirty();
+            return actual;
+        } else {
+            // 敞口容器：按该气体真实常压亨利溶解容量 + 极小鼓泡气膜上限控制，杜绝难溶气体堆积
+            ReactorPhaseModel.PhaseSnapshot snap = getPhaseSnapshot();
+            double existing = mixture.getMoles(smiles);
+            double maxOpenCap = ReactorPhaseModel.estimateOpenVesselGasCap(smiles, snap);
+            if (existing >= maxOpenCap) {
+                return 0.0;
+            }
+            double actual = Math.min(maxFlowMol, maxOpenCap - existing);
+            if (actual <= Mixture.EPSILON_MOLES) {
+                return 0.0;
+            }
+            this.activeGasSmilesSet.add(smiles);
+            this.activeGasSmiles = smiles;
+            this.gasSupplyActive = true;
+            mixture.addSpecies(smiles, actual, Mixture.ROOM_TEMP_K);
+            markChemistryDirty();
+            return actual;
+        }
+    }
+
+    /** 兼容旧调用：不再虚空直接修改压力，仅返回当前状态 */
+    @Deprecated
+    public void pressurizeFromCylinder(double targetOutletPa) {
+        // 已由 feedGasWithPressureLimit 接管真实充气加压，严禁无气体输入虚空改压
     }
 
     public boolean isEffectivelySealed() {
@@ -307,6 +522,9 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
             this.syncedReactionName = null;
             this.equilibriumReached = false;
             this.equilibriumHint = null;
+            this.syncedEquilibriumK = -1.0;
+            this.syncedQuotientQ = -1.0;
+            this.phaseKineticsHint = "";
             this.liveLookupInProgress = false;
             if (requester != null) {
                 requester.displayClientMessage(
@@ -323,17 +541,30 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
                 mixture.getTemperatureK(),
                 mixture.hasWater()
         ));
+        ReactorPhaseModel.PhaseSnapshot phaseSnap = getPhaseSnapshot();
+        boolean sealedNow = isEffectivelySealed();
         java.util.Set<Integer> fwdIds = new java.util.HashSet<>();
         for (ReactionRecord r : matches) {
-            if (r.id() > 0 && ReactionEquilibrium.evaluate(r, mixture, condenserType, hasCoolingWater).status()
+            if (r.id() > 0 && ReactionEquilibrium.evaluate(r, mixture, condenserType, hasCoolingWater, phaseSnap, sealedNow).status()
                     == ReactionEquilibrium.Status.CAN_PROCEED) {
                 fwdIds.add(r.id());
             }
         }
-        // 补充可逆反应的合成逆通道（经 reaction_products 倒排索引）
-        matches.addAll(ChemDatabase.getInstance().querySyntheticReverseReactions(
-                mixture, effCatalysts, mixture.getTemperatureK(), mixture.hasWater(), fwdIds
-        ));
+        // 补充可逆反应的合成逆通道（经 reaction_products 倒排索引），并过滤与显式库记录重复的方程式
+        List<ReactionRecord> synthRevs = ChemDatabase.getInstance().querySyntheticReverseReactions(
+                mixture, effCatalysts, mixture.getTemperatureK(), mixture.hasWater(), fwdIds, sealedNow
+        );
+        for (ReactionRecord rev : synthRevs) {
+            boolean dup = false;
+            for (ReactionRecord existing : matches) {
+                if (existing.reactants().keySet().equals(rev.reactants().keySet())
+                        && existing.products().keySet().equals(rev.products().keySet())) {
+                    dup = true;
+                    break;
+                }
+            }
+            if (!dup) matches.add(rev);
+        }
         // 让正常合成/捕获通道优先于“失活/二聚失活/水解失活”自毁通道（配合 FlaskProcesses.compatible 防止同锅抢料）
         matches.sort(java.util.Comparator.comparingInt(r -> {
             String n = r.name() == null ? "" : r.name();
@@ -346,10 +577,13 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
         String eqHintFound = null;
         String blockedHintFound = null;
         boolean anyAtEquilibrium = false;
+        double activeEqK = -1.0, activeEqQ = -1.0;
+        double pausedEqK = -1.0, pausedEqQ = -1.0;
 
         for (ReactionRecord candidate : matches) {
             // 防止未知/实时推演反应与刚刚完成或平衡的反应互为正逆反应造成死循环乒乓
-            if (lastBatch.stream().anyMatch(prev -> ReactionEquilibrium.isReversePair(prev,candidate)) && !ReactionEquilibrium.isEquilibriumControlled(candidate)) {
+            if (lastBatch.stream().anyMatch(prev -> ReactionEquilibrium.isReversePair(prev, candidate))
+                    && !ReactionEquilibrium.isEquilibriumControlled(candidate, sealedNow)) {
                 anyAtEquilibrium = true;
                 if (eqHintFound == null) {
                     eqHintFound = "已达化学平衡(避免逆反应反复消耗)";
@@ -357,14 +591,24 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
                 continue;
             }
             ReactionEquilibrium.Evaluation eval = ReactionEquilibrium.evaluate(
-                    candidate, mixture, condenserType, hasCoolingWater
+                    candidate, mixture, condenserType, hasCoolingWater, phaseSnap, sealedNow
             );
             if (eval.status() == ReactionEquilibrium.Status.CAN_PROCEED) {
-                if (FlaskProcesses.compatible(selected,candidate)) selected.add(candidate);
+                if (FlaskProcesses.compatible(selected, candidate)) {
+                    selected.add(candidate);
+                    if (activeEqK < 0.0 && eval.reversible() && Double.isFinite(eval.equilibriumK())) {
+                        activeEqK = eval.equilibriumK();
+                        activeEqQ = eval.quotientQ();
+                    }
+                }
             } else if (eval.status() == ReactionEquilibrium.Status.AT_EQUILIBRIUM) {
                 anyAtEquilibrium = true;
                 if (eqHintFound == null) {
                     eqHintFound = eval.hintZh();
+                }
+                if (pausedEqK < 0.0 && eval.reversible() && Double.isFinite(eval.equilibriumK())) {
+                    pausedEqK = eval.equilibriumK();
+                    pausedEqQ = eval.quotientQ();
                 }
             } else if (eval.status() == ReactionEquilibrium.Status.BLOCKED_BY_CONDITION && blockedHintFound == null) {
                 blockedHintFound = eval.hintZh();
@@ -389,6 +633,19 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
         }
         this.equilibriumReached = (chosen == null && anyAtEquilibrium);
         this.equilibriumHint = this.equilibriumReached ? eqHintFound : (chosen == null ? blockedHintFound : null);
+        if (chosen != null) {
+            this.syncedEquilibriumK = activeEqK;
+            this.syncedQuotientQ = activeEqQ;
+        } else if (this.equilibriumReached) {
+            this.syncedEquilibriumK = pausedEqK;
+            this.syncedQuotientQ = pausedEqQ;
+        } else {
+            this.syncedEquilibriumK = -1.0;
+            this.syncedQuotientQ = -1.0;
+        }
+        if (chosen == null) {
+            this.phaseKineticsHint = "";
+        }
 
         // 只要尚未命中可执行反应，即使存在已平衡/受阻的 L1 反应，仍允许异步触发 L2 推演（受 negativeCache/inFlight 节流）
         if (this.activeReaction != null || !allowLivePredict) {
@@ -428,8 +685,9 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
                             refreshActiveReaction(false, null);
                             if (this.activeReaction == null && !this.equilibriumReached) {
                                 ReactionRecord liveRec = discoveredOpt.get();
+                                boolean liveSealed = isEffectivelySealed();
                                 ReactionEquilibrium.Evaluation liveEval = ReactionEquilibrium.evaluate(
-                                        liveRec, mixture, condenserType, hasCoolingWater
+                                        liveRec, mixture, condenserType, hasCoolingWater, getPhaseSnapshot(), liveSealed
                                 );
                                 if (liveEval.status() == ReactionEquilibrium.Status.CAN_PROCEED
                                         && lastBatch.stream().noneMatch(prev -> ReactionEquilibrium.isReversePair(prev,liveRec))
@@ -440,9 +698,20 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
                                         && mixture.getPresentSpecies().containsAll(liveRec.reactants().keySet())) {
                                     selectReactions(List.of(liveRec));
                                     this.syncedReactionName = RealisticSynthesisManager.displayReactionName(level, liveRec);
+                                    if (liveEval.reversible() && Double.isFinite(liveEval.equilibriumK())) {
+                                        this.syncedEquilibriumK = liveEval.equilibriumK();
+                                        this.syncedQuotientQ = liveEval.quotientQ();
+                                    } else {
+                                        this.syncedEquilibriumK = -1.0;
+                                        this.syncedQuotientQ = -1.0;
+                                    }
                                 } else if (liveEval.status() == ReactionEquilibrium.Status.AT_EQUILIBRIUM) {
                                     this.equilibriumReached = true;
                                     this.equilibriumHint = liveEval.hintZh();
+                                    if (liveEval.reversible() && Double.isFinite(liveEval.equilibriumK())) {
+                                        this.syncedEquilibriumK = liveEval.equilibriumK();
+                                        this.syncedQuotientQ = liveEval.quotientQ();
+                                    }
                                 }
                             }
                             recomputeClientColor();
@@ -536,24 +805,43 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
 
     private boolean stepReactions(ServerLevel level, BlockPos pos) {
         double currentTemp = mixture.getTemperatureK();
+        ReactorPhaseModel.PhaseSnapshot snap = getPhaseSnapshot();
+        boolean sealedNow = isEffectivelySealed();
         var requests = new ArrayList<FlaskProcesses.Request>();
+        String bestHint = "";
+        double liveEqK = -1.0, liveEqQ = -1.0;
         for (var rxn : activeReactions) {
             if (currentTemp + 1e-4 < rxn.minTempK() || currentTemp - 1e-4 > rxn.maxTempK()
                     || (rxn.waterSensitive() && mixture.hasWater())) continue;
-            var eval = ReactionEquilibrium.evaluate(rxn, mixture, condenserType, hasCoolingWater);
+            var eval = ReactionEquilibrium.evaluate(rxn, mixture, condenserType, hasCoolingWater, snap, sealedNow);
             if (eval.status() != ReactionEquilibrium.Status.CAN_PROCEED) continue;
+            if (liveEqK < 0.0 && eval.reversible() && Double.isFinite(eval.equilibriumK())) {
+                liveEqK = eval.equilibriumK();
+                liveEqQ = eval.quotientQ();
+            }
             double maxExtent = ReactionEquilibrium.computeMaxStoichExtent(rxn, mixture);
             // Incomplete conversion slows the entire step. Never delete only the product side.
             double conversion = eval.reversible() ? 1.0 : Math.max(0, Math.min(1, rxn.yieldRatio()));
-            if (GasChemistryHelper.isStrictlyAirSensitive(rxn) && !isInertProtected() && !isEffectivelySealed())
+            if (GasChemistryHelper.isStrictlyAirSensitive(rxn) && !isInertProtected() && !sealedNow)
                 conversion *= condenserType == CondenserType.DRYING_TUBE ? 0.86 : 0.62;
-            double availability=FlaskProcesses.availability(rxn,mixture);
+            var pk = ReactorPhaseModel.evaluateReactionPhaseKinetics(
+                    rxn, snap, isEffectivelyStirring(), magneticDriveRpm, stirBarShape, mixture);
+            if (bestHint.isEmpty() && pk.statusHintZh() != null && !pk.statusHintZh().isBlank()) {
+                bestHint = pk.statusHintZh();
+            }
+            double availability = FlaskProcesses.availability(rxn, mixture, snap);
             double dx = ReactionEquilibrium.computeEffectiveStepExtent(rxn, eval, maxExtent,
                     currentTemp, mixture.getPressurePa(), condenserType, isEffectivelyStirring(),
-                    stirBarShape, magneticDriveRpm, conversion * availability, mixture);
-            if (dx > 0 && Double.isFinite(dx)) requests.add(new FlaskProcesses.Request(rxn,dx,eval.equilibriumK()));
+                    stirBarShape, magneticDriveRpm, conversion * availability * pk.multiplier(), mixture);
+            if (dx > 0 && Double.isFinite(dx)) requests.add(new FlaskProcesses.Request(rxn, dx, eval.equilibriumK()));
         }
-        var batch = FlaskProcesses.commit(mixture,requests,GasChemistryHelper::isGasSpecies);
+        this.phaseKineticsHint = bestHint;
+        if (liveEqK > 0.0) {
+            this.syncedEquilibriumK = liveEqK;
+            this.syncedQuotientQ = liveEqQ;
+        }
+        var batch = FlaskProcesses.commit(mixture, requests, GasChemistryHelper::isGasSpecies, snap, sealedNow);
+        invalidatePhaseCache();
         queryDirty = true;
         if (batch.running().isEmpty()) {
             selectReactions(List.of());
@@ -561,9 +849,10 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
         }
         lastBatch = batch.running();
         selectReactions(batch.running());
-        double capacity = GLASS_HEAT_CAPACITY_J_K + mixture.getTotalMoles() * DEFAULT_MOLAR_CP;
+        double capacity = computeEffectiveHeatCapacity(getPhaseSnapshot(), currentTemp, currentTemp);
         double deltaT = Math.max(-8.0, Math.min(18.0, 0.22 * batch.heatJ() / capacity));
         mixture.setTemperatureK(Math.max(77.15, currentTemp + deltaT));
+        invalidatePhaseCache();
         if (deltaT >= 10.0 && (level.getGameTime() / PROCESS_INTERVAL_TICKS) % 3 == 0) {
             net.minecraft.world.phys.AABB alertBox = new net.minecraft.world.phys.AABB(pos).inflate(10.0);
             for (net.minecraft.world.entity.player.Player p : level.getEntitiesOfClass(
@@ -576,19 +865,14 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
                         true);
             }
         }
-        if (batch.gasMol()>0) {
-            if (isEffectivelySealed()) {
-                double deltaP = batch.gasMol() * 8.314 * mixture.getTemperatureK() / 0.0005;
-                mixture.setPressurePa(mixture.getPressurePa()+deltaP);
-                if (mixture.getPressurePa() > getMaxSafePressurePa()) {
-                    level.explode(null,pos.getX()+0.5,pos.getY()+0.5,pos.getZ()+0.5,
-                            2.0f,Level.ExplosionInteraction.BLOCK);
-                    return false;
-                }
-            } else {
-                level.sendParticles(ParticleTypes.BUBBLE_POP,pos.getX()+0.5,pos.getY()+0.65,pos.getZ()+0.5,
-                        3,0.1,0.05,0.1,0.02);
+        if (isEffectivelySealed()) {
+            // 无论产气、耗气还是强放热，密闭容器均立刻按四相状态方程刷新总气压与爆釜检查
+            if (!recalculateSealedPressureAndCheckBurst(level, pos)) {
+                return false;
             }
+        } else if (batch.gasMol() > 0) {
+            level.sendParticles(ParticleTypes.BUBBLE_POP, pos.getX() + 0.5, pos.getY() + 0.65, pos.getZ() + 0.5,
+                    3, 0.1, 0.05, 0.1, 0.02);
         }
         // 光催化反应进行时喷出柔和光化学微粒，并在生成强催泪剂（一氯丙酮/溴丙酮/α-卤苯乙酮）且敞口不在通风橱时预警
         if (photochemIrradiated) {
@@ -720,9 +1004,12 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
             case LIEBIG, DISTILLATION_HEAD, CLAISEN_HEAD, VIGREUX -> {
                 // 常压/减压蒸馏与分馏模式下均实时排放不凝永久气体（或导入深冷冷阱收集 B2H6/BF3 等）
                 boolean outgassed = outgasNonCondensableGases(level, pos, true);
+                ReactorPhaseModel.PhaseSnapshot snap = getPhaseSnapshot();
                 var liquids = vaporSources();
-                double bubble=FlaskProcesses.bubblePoint(liquids);
-                if (liquids.isEmpty()) return outgassed || sideLoss;
+                double bubble = snap.twoLiquidPhases()
+                        ? ReactorPhaseModel.computeHeterogeneousBubblePointK(snap, vacuumPressurePa)
+                        : FlaskProcesses.bubblePoint(liquids);
+                if (liquids.isEmpty() && !snap.twoLiquidPhases()) return outgassed || sideLoss;
                 // 理论塔板数：直冷 1.0 板；蒸馏头/克氏头 2.0 板（串接直冷 2.5）；刺形分馏柱 10.0 板（串接直冷 12.0 板）
                 boolean hasSecLiebig = secondaryCondenser == CondenserType.LIEBIG;
                 double selectivity = switch (condenserType) {
@@ -731,13 +1018,15 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
                     default -> 1.0;
                 };
                 // 刺形分馏柱自带回流比控制，略微平滑过热暴沸流量，防止高沸组分被液泛带出
-                double excess=Math.max(0,temp-bubble);
+                double excess = Math.max(0, temp - bubble);
                 double baseFlow = condenserType == CondenserType.VIGREUX ? 0.011 : 0.012;
                 double excessGain = condenserType == CondenserType.VIGREUX ? 0.00045 : 0.0007;
-                double budget = temp>=bubble-0.1 ? baseFlow+Math.min(0.020,excess*excessGain)
-                        : 0.0015*Math.exp(10.6*(1-bubble/temp));
-                if (temp<bubble-0.1 && temp<=Mixture.ROOM_TEMP_K && heaterTargetTempK<=Mixture.ROOM_TEMP_K && !isUnderVacuum()) return outgassed || sideLoss;
-                var vapor=new java.util.LinkedHashMap<>(FlaskProcesses.vapor(liquids,temp,budget,selectivity));
+                double budget = temp >= bubble - 0.1 ? baseFlow + Math.min(0.020, excess * excessGain)
+                        : 0.0015 * Math.exp(10.6 * (1 - bubble / temp));
+                if (temp < bubble - 0.1 && temp <= Mixture.ROOM_TEMP_K && heaterTargetTempK <= Mixture.ROOM_TEMP_K && !isUnderVacuum()) return outgassed || sideLoss;
+                var vapor = new java.util.LinkedHashMap<>(snap.twoLiquidPhases()
+                        ? ReactorPhaseModel.computeHeterogeneousVapor(snap, temp, vacuumPressurePa, budget, selectivity)
+                        : FlaskProcesses.vapor(liquids, temp, budget, selectivity));
                 ChemPhysics.applyAzeotropeLimits(vapor, mixture);
                 double removed=0;
                 String topSmiles = null;
@@ -1045,10 +1334,11 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
         return true;
     }
 
-    private void coolByVapor(double mol,double bubble) {
-        double heatCapacity=GLASS_HEAT_CAPACITY_J_K+mixture.getTotalMoles()*DEFAULT_MOLAR_CP;
-        double latent=mol*10.6*8.314*bubble;
-        mixture.setTemperatureK(mixture.getTemperatureK()-Math.min(3.0,latent/heatCapacity));
+    private void coolByVapor(double mol, double bubble) {
+        double heatCapacity = computeEffectiveHeatCapacity(getPhaseSnapshot(), mixture.getTemperatureK(), mixture.getTemperatureK());
+        double latent = mol * 10.6 * 8.314 * bubble;
+        mixture.setTemperatureK(mixture.getTemperatureK() - Math.min(3.0, latent / heatCapacity));
+        invalidatePhaseCache();
     }
 
     /** 将无法被 20°C 自来水冷凝的永久气体（H2/N2/CO2/SO2/B2H6 等）主动排气或送入深冷冷阱 */
@@ -1109,12 +1399,12 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
         if (smiles == null || smiles.isBlank()) return false;
         // 卡宾、苯炔、亚硝酸、亚氯酸、次氯酸、纯态重氮甲烷等无法通过蒸馏分离
         if (!UnstableSpeciesHelper.isDistillationOrTrapAllowed(smiles)) return false;
-        // 仅排除真正带正负电荷的离子盐（如 [Na+].[Cl-]）；放行共价二聚体乙硼烷 B.B
-        if (smiles.contains(".") && (smiles.contains("+") || smiles.contains("-"))) return false;
         if ("O=C=O".equals(smiles)) return true; // 二氧化碳常温常压下直接升华
         Optional<CompoundInfo> infoOpt = ChemDatabase.getInstance().getCompound(smiles);
         if (infoOpt.isEmpty()) return false;
         CompoundInfo info = infoOpt.get();
+        // 统一走 CompoundInfo.isIonicSalt()（排除真实离子盐，放行共价二聚体乙硼烷 B.B 与中性二茂铁）
+        if (info.isIonicSalt()) return false;
         // 熔点高于容器温度的固态晶体不会沸腾蒸馏
         return info.meltingPointK() <= containerTempK + 2.0;
     }
@@ -1237,6 +1527,10 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
     }
 
     public double computeLowestBoilingPointK() {
+        ReactorPhaseModel.PhaseSnapshot snap = getPhaseSnapshot();
+        if (snap.twoLiquidPhases()) {
+            return ReactorPhaseModel.computeHeterogeneousBubblePointK(snap, vacuumPressurePa);
+        }
         return FlaskProcesses.bubblePoint(vaporSources());
     }
 
@@ -1301,12 +1595,19 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
         return inGloveboxInert;
     }
 
-    /** 判断该烧瓶当前是否处于无水无氧惰性保护环境（达标手套箱工作腔内 或 任意一路已接高纯 Ar/N2 钢瓶保护） */
+    /** 判断该烧瓶当前是否处于无水无氧惰性保护环境（手套箱工作腔 / Ar·N2 钢瓶气路 / 密闭顶空含足量 Ar·N2） */
     public boolean isInertProtected() {
         if (inGloveboxInert) return true;
-        if (!isGasSupplyActive()) return false;
-        for (String g : activeGasSmilesSet) {
-            if (GasChemistryHelper.isInertGas(g)) return true;
+        if (isGasSupplyActive()) {
+            for (String g : activeGasSmilesSet) {
+                if (GasChemistryHelper.isInertGas(g)) return true;
+            }
+        }
+        if (isEffectivelySealed()) {
+            ReactorPhaseModel.PhaseSnapshot snap = getPhaseSnapshot();
+            if (snap.gasMolesOf("[Ar]") >= 0.05 || snap.gasMolesOf("N#N") >= 0.05) {
+                return true;
+            }
         }
         return false;
     }
@@ -1743,13 +2044,18 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
         if (level == null || level.isClientSide) return;
         boolean dirty = false;
         if (vacuumPumpPos != null) {
-            if (!ITubingTarget.isWithinRange(worldPosition, vacuumPumpPos)
-                    || !ITubingTarget.isVacuumSource(level, vacuumPumpPos)) {
+            if (!ITubingTarget.isWithinRange(worldPosition, vacuumPumpPos)) {
                 vacuumPumpPos = null;
                 setVacuumPressurePa(Mixture.ATM_PRESSURE_PA);
                 dirty = true;
-            } else {
-                setVacuumPressurePa(ITubingTarget.getVacuumSourcePressurePa(level, vacuumPumpPos));
+            } else if (level.isLoaded(vacuumPumpPos)) {
+                if (!ITubingTarget.isVacuumSource(level, vacuumPumpPos)) {
+                    vacuumPumpPos = null;
+                    setVacuumPressurePa(Mixture.ATM_PRESSURE_PA);
+                    dirty = true;
+                } else {
+                    setVacuumPressurePa(ITubingTarget.getVacuumSourcePressurePa(level, vacuumPumpPos));
+                }
             }
         } else {
             // 若自身未直连真空源，检查是否通过相邻猪头接收器或牛角接收管传导了真空负压
@@ -1767,19 +2073,26 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
             }
         }
         if (coolingWaterPos != null) {
-            boolean sourceOk = ITubingTarget.isWithinRange(worldPosition, coolingWaterPos)
-                    && ITubingTarget.isCoolingWaterSource(level, coolingWaterPos);
-            if (!sourceOk) {
+            if (!ITubingTarget.isWithinRange(worldPosition, coolingWaterPos)) {
                 coolingWaterPos = null;
                 if (hasCoolingWater) {
                     hasCoolingWater = false;
                     dirty = true;
                 }
-            } else {
-                boolean flowing = ITubingTarget.isCoolingWaterFlowing(level, coolingWaterPos);
-                if (hasCoolingWater != flowing) {
-                    hasCoolingWater = flowing;
-                    dirty = true;
+            } else if (level.isLoaded(coolingWaterPos)) {
+                boolean sourceOk = ITubingTarget.isCoolingWaterSource(level, coolingWaterPos);
+                if (!sourceOk) {
+                    coolingWaterPos = null;
+                    if (hasCoolingWater) {
+                        hasCoolingWater = false;
+                        dirty = true;
+                    }
+                } else {
+                    boolean flowing = ITubingTarget.isCoolingWaterFlowing(level, coolingWaterPos);
+                    if (hasCoolingWater != flowing) {
+                        hasCoolingWater = flowing;
+                        dirty = true;
+                    }
                 }
             }
         } else if (hasCoolingWater) {
@@ -1852,38 +2165,88 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
     }
 
     public void pourIn(Mixture incoming) {
-        boolean addedSolid = false;
+        if (incoming == null || incoming.isEmpty()) return;
         double tempK = mixture.isEmpty() ? incoming.getTemperatureK() : mixture.getTemperatureK();
-        for (String smi : incoming.getPresentSpecies()) {
-            if (SolubilityHelper.isIntrinsicallySolid(smi, tempK)) {
-                addedSolid = true;
-                break;
+        boolean hadLiquidSolvent = !mixture.isEmpty() && SolubilityHelper.hasLiquidSolvent(mixture);
+        java.util.List<String> prevDrySolids = new java.util.ArrayList<>();
+        if (!mixture.isEmpty() && !hadLiquidSolvent) {
+            for (String smi : mixture.getPresentSpecies()) {
+                if (SolubilityHelper.isIntrinsicallySolid(smi, tempK)) {
+                    prevDrySolids.add(smi);
+                }
             }
         }
         mixture.mergeFrom(incoming);
-        if (addedSolid) {
-            this.dissolutionProgress = Math.min(this.dissolutionProgress, 0.45);
+        // 仅对本次新加入的固态物种重置溶解进度，绝不影响已经溶好的其他物种
+        for (String smi : incoming.getPresentSpecies()) {
+            if (SolubilityHelper.isIntrinsicallySolid(smi, tempK)) {
+                double prev = speciesDissolution.getOrDefault(smi, 1.0);
+                speciesDissolution.put(smi, Math.min(prev, 0.40));
+            }
         }
+        // 若原本为无溶剂干固体且本次新加入了液态溶剂，仅重置那些干固体物种的进度
+        if (!hadLiquidSolvent && SolubilityHelper.hasLiquidSolvent(mixture)) {
+            for (String smi : prevDrySolids) {
+                speciesDissolution.put(smi, Math.min(speciesDissolution.getOrDefault(smi, 1.0), 0.40));
+            }
+        }
+        syncAggregateDissolutionProgress();
+        invalidatePhaseCache();
         markChemistryDirty();
     }
 
-    /** 定时推进容器内可溶固体的自然溶解（升温、磁力搅拌均显著加速） */
+    /** 定时推进容器内各可溶固体的独立自然溶解（升温、磁力搅拌均显著加速） */
     protected boolean tickDissolution() {
         if (mixture.isEmpty()) {
+            if (!speciesDissolution.isEmpty() || dissolutionProgress < 1.0) {
+                speciesDissolution.clear();
+                dissolutionProgress = 1.0;
+                invalidatePhaseCache();
+                return true;
+            }
+            return false;
+        }
+        // 清理已不存在的物种键
+        speciesDissolution.keySet().removeIf(s -> mixture.getMoles(s) <= Mixture.EPSILON_MOLES);
+        if (speciesDissolution.isEmpty()) {
             if (dissolutionProgress < 1.0) {
                 dissolutionProgress = 1.0;
                 return true;
             }
             return false;
         }
-        if (dissolutionProgress >= 0.999) return false;
+        if (!SolubilityHelper.hasLiquidSolvent(mixture)) return false;
         double tempC = Math.max(0.0, mixture.getTemperatureK() - 273.15);
         double rate = 0.14 + Math.min(0.28, tempC * 0.0035);
         if (isEffectivelyStirring()) {
             rate += 0.22 + (magneticDriveRpm / 1200.0) * 0.18;
         }
-        dissolutionProgress = Math.min(1.0, dissolutionProgress + rate);
-        return true;
+        boolean anyChanged = false;
+        for (Map.Entry<String, Double> e : new ArrayList<>(speciesDissolution.entrySet())) {
+            double p = e.getValue();
+            if (p < 0.999) {
+                double next = Math.min(1.0, p + rate);
+                speciesDissolution.put(e.getKey(), next);
+                anyChanged = true;
+            }
+        }
+        if (anyChanged) {
+            syncAggregateDissolutionProgress();
+            invalidatePhaseCache();
+        }
+        return anyChanged;
+    }
+
+    private void syncAggregateDissolutionProgress() {
+        if (speciesDissolution.isEmpty()) {
+            this.dissolutionProgress = 1.0;
+            return;
+        }
+        double minP = 1.0;
+        for (double p : speciesDissolution.values()) {
+            if (p < minP) minP = p;
+        }
+        this.dissolutionProgress = minP;
     }
 
     public double getDissolutionProgress() {
@@ -1907,6 +2270,10 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
             return "";
         }
         this.dissolutionProgress = 1.0;
+        for (String s : new ArrayList<>(this.speciesDissolution.keySet())) {
+            this.speciesDissolution.put(s, 1.0);
+        }
+        invalidatePhaseCache();
         this.lastBatch = List.of();
         this.queryDirty = true;
         refreshActiveReaction(true, null);
@@ -1956,14 +2323,137 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
 
     public Mixture extractFraction(double fraction) {
         Mixture out = mixture.extractFraction(fraction);
+        invalidatePhaseCache();
         markChemistryDirty();
         return out;
     }
 
-    /** 100% 全部转移主烧瓶内的混合产物（彻底清空避免浮点残渣） */
+    /** 仅从液相（水相+有机相）按比例定量抽取，不动顶空气体和瓶底未溶沉淀 */
+    public Mixture extractLiquidPhase(double maxMol) {
+        Mixture out = new Mixture();
+        out.setTemperatureK(mixture.getTemperatureK());
+        out.setInertAtmosphere(mixture.isInertAtmosphere());
+        if (maxMol <= Mixture.EPSILON_MOLES || mixture.isEmpty()) return out;
+        ReactorPhaseModel.PhaseSnapshot snap = getPhaseSnapshot();
+        double liqTotal = snap.liquidMoles();
+        if (liqTotal <= Mixture.EPSILON_MOLES) return out;
+        double frac = Math.max(0.0, Math.min(1.0, maxMol / liqTotal));
+        Map<String, Double> liqCombined = new java.util.LinkedHashMap<>(snap.aqueousMap());
+        snap.organicMap().forEach((s, m) -> liqCombined.merge(s, m, Double::sum));
+        for (Map.Entry<String, Double> e : liqCombined.entrySet()) {
+            double take = Math.min(mixture.getMoles(e.getKey()), e.getValue() * frac);
+            if (take > Mixture.EPSILON_MOLES) {
+                out.addSpecies(e.getKey(), take, mixture.getTemperatureK());
+                mixture.consumeSpecies(e.getKey(), take);
+            }
+        }
+        invalidatePhaseCache();
+        markChemistryDirty();
+        return out;
+    }
+
+    /** 仅从瓶底固相抽取未溶固体（若存在液相仅附带极少量 ≤5% 润湿母液），绝不带走顶空气体 */
+    public Mixture extractSolidPhase(double maxMol) {
+        Mixture out = new Mixture();
+        out.setTemperatureK(mixture.getTemperatureK());
+        out.setInertAtmosphere(mixture.isInertAtmosphere());
+        if (maxMol <= Mixture.EPSILON_MOLES || mixture.isEmpty()) return out;
+        ReactorPhaseModel.PhaseSnapshot snap = getPhaseSnapshot();
+        double solidTotal = snap.solidMoles();
+        if (solidTotal <= Mixture.EPSILON_MOLES) return out;
+        double frac = Math.max(0.0, Math.min(1.0, maxMol / solidTotal));
+        double takenSolid = 0.0;
+        for (Map.Entry<String, Double> e : snap.solidMap().entrySet()) {
+            double take = Math.min(mixture.getMoles(e.getKey()), e.getValue() * frac);
+            if (take > Mixture.EPSILON_MOLES) {
+                out.addSpecies(e.getKey(), take, mixture.getTemperatureK());
+                mixture.consumeSpecies(e.getKey(), take);
+                takenSolid += take;
+            }
+        }
+        // 附带极少量润湿母液（≤ 5% 所取固体量），体现未抽滤潮湿晶体
+        if (takenSolid > Mixture.EPSILON_MOLES && snap.liquidMoles() > 0.01) {
+            double wetCap = Math.min(snap.liquidMoles(), takenSolid * 0.05);
+            double wetFrac = wetCap / snap.liquidMoles();
+            Map<String, Double> liqCombined = new java.util.LinkedHashMap<>(snap.aqueousMap());
+            snap.organicMap().forEach((s, m) -> liqCombined.merge(s, m, Double::sum));
+            for (Map.Entry<String, Double> e : liqCombined.entrySet()) {
+                double take = Math.min(mixture.getMoles(e.getKey()), e.getValue() * wetFrac);
+                if (take > Mixture.EPSILON_MOLES) {
+                    out.addSpecies(e.getKey(), take, mixture.getTemperatureK());
+                    mixture.consumeSpecies(e.getKey(), take);
+                }
+            }
+        }
+        invalidatePhaseCache();
+        markChemistryDirty();
+        return out;
+    }
+
+    /** 抽取可倾倒的非气态物料（液相+固相，严格排除顶空自由气体） */
+    public Mixture extractPourableNonGas(double fraction) {
+        Mixture out = new Mixture();
+        out.setTemperatureK(mixture.getTemperatureK());
+        out.setInertAtmosphere(mixture.isInertAtmosphere());
+        double clamped = Math.max(0.0, Math.min(1.0, fraction));
+        if (clamped <= 0.0 || mixture.isEmpty()) return out;
+        ReactorPhaseModel.PhaseSnapshot snap = getPhaseSnapshot();
+        Map<String, Double> nonGas = new java.util.LinkedHashMap<>();
+        snap.aqueousMap().forEach((s, m) -> nonGas.merge(s, m, Double::sum));
+        snap.organicMap().forEach((s, m) -> nonGas.merge(s, m, Double::sum));
+        snap.solidMap().forEach((s, m) -> nonGas.merge(s, m, Double::sum));
+        if (nonGas.isEmpty()) return out;
+        for (Map.Entry<String, Double> e : nonGas.entrySet()) {
+            double take = Math.min(mixture.getMoles(e.getKey()), e.getValue() * clamped);
+            if (take > Mixture.EPSILON_MOLES) {
+                out.addSpecies(e.getKey(), take, mixture.getTemperatureK());
+                mixture.consumeSpecies(e.getKey(), take);
+            }
+        }
+        if (clamped >= 0.999) {
+            out.getMolesView().forEach((s, m) -> {});
+            mixture.getCatalystsView().forEach(out::addCatalyst);
+            mixture.clearCatalysts();
+        }
+        speciesDissolution.keySet().removeIf(s -> mixture.getMoles(s) <= Mixture.EPSILON_MOLES);
+        syncAggregateDissolutionProgress();
+        if (mixture.isEmpty()) {
+            phaseKineticsHint = "";
+            vaporStatus = "";
+            lastLiveSubset = "";
+            selectReactions(List.of());
+            this.syncedReactionName = null;
+            this.equilibriumReached = false;
+            this.equilibriumHint = null;
+            this.syncedEquilibriumK = -1.0;
+            this.syncedQuotientQ = -1.0;
+        }
+        invalidatePhaseCache();
+        if (isEffectivelySealed()) {
+            recalculateSealedPressure();
+        }
+        markChemistryDirty();
+        return out;
+    }
+
+    /** 100% 全部转移主烧瓶内的混合产物（彻底清空避免浮点残渣与残留平衡遥测） */
     public Mixture extractAllMixture() {
         Mixture out = mixture.extractFraction(1.0);
         mixture.clear();
+        speciesDissolution.clear();
+        dissolutionProgress = 1.0;
+        sealedBasePressurePa = Mixture.ATM_PRESSURE_PA;
+        sealedRefTempK = Mixture.ROOM_TEMP_K;
+        phaseKineticsHint = "";
+        vaporStatus = "";
+        lastLiveSubset = "";
+        selectReactions(List.of());
+        this.syncedReactionName = null;
+        this.equilibriumReached = false;
+        this.equilibriumHint = null;
+        this.syncedEquilibriumK = -1.0;
+        this.syncedQuotientQ = -1.0;
+        invalidatePhaseCache();
         markChemistryDirty();
         return out;
     }
@@ -1981,10 +2471,20 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
     public void clearFlask() {
         mixture.clear();
         distillate.clear();
+        speciesDissolution.clear();
+        dissolutionProgress = 1.0;
+        sealedBasePressurePa = Mixture.ATM_PRESSURE_PA;
+        sealedRefTempK = Mixture.ROOM_TEMP_K;
+        phaseKineticsHint = "";
         vaporStatus = "";
         lastLiveSubset = "";
         selectReactions(List.of());
         this.syncedReactionName = null;
+        this.equilibriumReached = false;
+        this.equilibriumHint = null;
+        this.syncedEquilibriumK = -1.0;
+        this.syncedQuotientQ = -1.0;
+        invalidatePhaseCache();
         markChemistryDirty();
     }
 
@@ -2250,9 +2750,26 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
     }
 
     public void setSealed(boolean sealed) {
+        boolean wasSealed = this.sealed;
         this.sealed = sealed;
         queryDirty = true;
-        if (!sealed) mixture.setPressurePa(vacuumPressurePa);
+        if (sealed && !wasSealed) {
+            // 开启密闭：扣除当前顶空气体分压与净蒸气压，记录真正的背景空气基准压，避免刚点密闭气压翻倍
+            invalidatePhaseCache();
+            ReactorPhaseModel.PhaseSnapshot snap = getPhaseSnapshot();
+            double headVolM3 = Math.max(1e-5, snap.headspaceVolumeL() * 0.001);
+            double curTemp = Math.max(77.0, mixture.getTemperatureK());
+            double pGas = snap.gasMoles() * 8.314462618 * curTemp / headVolM3;
+            double pVap = snap.liquidMoles() > 0.01 ? Math.max(0.0, snap.liquidVaporPressurePa() - 5000.0) : 0.0;
+            this.sealedBasePressurePa = Math.max(100.0, mixture.getPressurePa() - pGas - pVap);
+            this.sealedRefTempK = curTemp;
+            recalculateSealedPressure();
+        } else if (!sealed && wasSealed) {
+            // 解除密闭：按压差真实排出过压顶空气体
+            ventExcessHeadspaceGas(vacuumPressurePa);
+            return;
+        }
+        invalidatePhaseCache();
         syncToClient();
     }
 
@@ -2361,6 +2878,14 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
         return equilibriumHint;
     }
 
+    public double getSyncedEquilibriumK() {
+        return syncedEquilibriumK;
+    }
+
+    public double getSyncedQuotientQ() {
+        return syncedQuotientQ;
+    }
+
     protected void markChemistryDirty() {
         this.lastBatch = List.of();
         this.queryDirty = true;
@@ -2462,10 +2987,24 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
         tag.put("RunningReactions", entries);
         tag.putBoolean("LiveLookup", liveLookupInProgress);
         tag.putDouble("DissolveProg", dissolutionProgress);
+        if (!speciesDissolution.isEmpty()) {
+            CompoundTag sd = new CompoundTag();
+            for (Map.Entry<String, Double> e : speciesDissolution.entrySet()) {
+                sd.putDouble(e.getKey(), e.getValue());
+            }
+            tag.put("SpeciesDissolve", sd);
+        }
+        tag.putDouble("SealedBaseP", sealedBasePressurePa);
+        tag.putDouble("SealedRefT", sealedRefTempK);
+        if (phaseKineticsHint != null && !phaseKineticsHint.isBlank()) {
+            tag.putString("PhaseHint", phaseKineticsHint);
+        }
         tag.putBoolean("EqReached", equilibriumReached);
         if (equilibriumHint != null && !equilibriumHint.isBlank()) {
             tag.putString("EqHint", equilibriumHint);
         }
+        tag.putDouble("EqK", syncedEquilibriumK);
+        tag.putDouble("EqQ", syncedQuotientQ);
         String rxnName = getActiveReactionName();
         if (rxnName != null && !rxnName.isBlank()) {
             tag.putString("ActiveReactionName", rxnName);
@@ -2542,8 +3081,22 @@ public class ReactionFlaskBlockEntity extends BlockEntity implements MenuProvide
         isReactingClient = tag.getBoolean("Reacting");
         liveLookupInProgress = tag.getBoolean("LiveLookup");
         dissolutionProgress = tag.contains("DissolveProg") ? tag.getDouble("DissolveProg") : 1.0;
+        speciesDissolution.clear();
+        if (tag.contains("SpeciesDissolve", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+            CompoundTag sd = tag.getCompound("SpeciesDissolve");
+            for (String k : sd.getAllKeys()) {
+                double v = sd.getDouble(k);
+                if (Double.isFinite(v)) speciesDissolution.put(k, Math.max(0.0, Math.min(1.0, v)));
+            }
+        }
+        sealedBasePressurePa = tag.contains("SealedBaseP") ? tag.getDouble("SealedBaseP") : Mixture.ATM_PRESSURE_PA;
+        sealedRefTempK = tag.contains("SealedRefT") ? tag.getDouble("SealedRefT") : Mixture.ROOM_TEMP_K;
+        phaseKineticsHint = tag.contains("PhaseHint") ? tag.getString("PhaseHint") : "";
+        invalidatePhaseCache();
         equilibriumReached = tag.getBoolean("EqReached");
         equilibriumHint = tag.contains("EqHint") ? tag.getString("EqHint") : null;
+        syncedEquilibriumK = tag.contains("EqK") ? tag.getDouble("EqK") : -1.0;
+        syncedQuotientQ = tag.contains("EqQ") ? tag.getDouble("EqQ") : -1.0;
         vaporStatus = tag.getString("VaporStatus");
         processNames = tag.getList("RunningReactions",net.minecraft.nbt.Tag.TAG_STRING)
                 .stream().map(net.minecraft.nbt.Tag::getAsString).toList();

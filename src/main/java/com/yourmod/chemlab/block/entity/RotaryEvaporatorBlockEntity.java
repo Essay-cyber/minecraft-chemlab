@@ -129,11 +129,12 @@ public class RotaryEvaporatorBlockEntity extends BlockEntity implements MenuProv
             double sumW = 0.0;
 
             for (String smiles : List.copyOf(be.evapMixture.getPresentSpecies())) {
-                if (smiles.contains(".") && (smiles.contains("+") || smiles.contains("-"))) continue; // 仅排除真正离子盐
                 if (!UnstableSpeciesHelper.isDistillationOrTrapAllowed(smiles)) continue; // 不可分离物种严禁旋蒸蒸出
                 Optional<CompoundInfo> infoOpt = ChemDatabase.getInstance().getCompound(smiles);
                 if (infoOpt.isEmpty()) continue;
                 CompoundInfo c = infoOpt.get();
+                // 统一走 CompoundInfo.isIonicSalt()（排除真实离子盐，放行共价二聚体与中性二茂铁）
+                if (c.isIonicSalt()) continue;
                 // 固态晶体或高熔点固体留在蒸发瓶内结晶，不参与旋蒸蒸出
                 if (c.meltingPointK() > flaskK + 2.0) continue;
                 double mol = be.evapMixture.getMoles(smiles);
@@ -206,10 +207,9 @@ public class RotaryEvaporatorBlockEntity extends BlockEntity implements MenuProv
         double bubbleK = ChemPhysics.computeMixtureBubblePointK(
                 evapMixture,
                 vacuumPressurePa,
-                s -> !(s.contains(".") && (s.contains("+") || s.contains("-")))
-                        && ChemDatabase.getInstance().getCompound(s)
-                                .map(c -> c.meltingPointK() <= flaskK + 2.0)
-                                .orElse(true),
+                s -> ChemDatabase.getInstance().getCompound(s)
+                        .map(c -> !c.isIonicSalt() && c.meltingPointK() <= flaskK + 2.0)
+                        .orElse(!(s.contains(".") && (s.contains("+") || s.contains("-")))),
                 s -> ChemDatabase.getInstance().getCompound(s).map(CompoundInfo::boilingPointK).orElse(373.15)
         );
         return bubbleK >= 1400.0 ? 999.0 : (bubbleK - 273.15);
@@ -337,29 +337,41 @@ public class RotaryEvaporatorBlockEntity extends BlockEntity implements MenuProv
         if (level == null || level.isClientSide) return;
         boolean dirty = false;
         if (vacuumPumpPos != null) {
-            if (!ITubingTarget.isWithinRange(worldPosition, vacuumPumpPos)
-                    || !ITubingTarget.isVacuumSource(level, vacuumPumpPos)) {
+            if (!ITubingTarget.isWithinRange(worldPosition, vacuumPumpPos)) {
                 vacuumPumpPos = null;
                 vacuumPressurePa = Mixture.ATM_PRESSURE_PA;
                 dirty = true;
-            } else {
-                onVacuumPumpUpdated(ITubingTarget.getVacuumSourcePressurePa(level, vacuumPumpPos));
+            } else if (level.isLoaded(vacuumPumpPos)) {
+                if (!ITubingTarget.isVacuumSource(level, vacuumPumpPos)) {
+                    vacuumPumpPos = null;
+                    vacuumPressurePa = Mixture.ATM_PRESSURE_PA;
+                    dirty = true;
+                } else {
+                    onVacuumPumpUpdated(ITubingTarget.getVacuumSourcePressurePa(level, vacuumPumpPos));
+                }
             }
         }
         if (coolingWaterPos != null) {
-            boolean sourceOk = ITubingTarget.isWithinRange(worldPosition, coolingWaterPos)
-                    && ITubingTarget.isCoolingWaterSource(level, coolingWaterPos);
-            if (!sourceOk) {
+            if (!ITubingTarget.isWithinRange(worldPosition, coolingWaterPos)) {
                 coolingWaterPos = null;
                 if (hasCoolingWater) {
                     hasCoolingWater = false;
                     dirty = true;
                 }
-            } else {
-                boolean flowing = ITubingTarget.isCoolingWaterFlowing(level, coolingWaterPos);
-                if (hasCoolingWater != flowing) {
-                    hasCoolingWater = flowing;
-                    dirty = true;
+            } else if (level.isLoaded(coolingWaterPos)) {
+                boolean sourceOk = ITubingTarget.isCoolingWaterSource(level, coolingWaterPos);
+                if (!sourceOk) {
+                    coolingWaterPos = null;
+                    if (hasCoolingWater) {
+                        hasCoolingWater = false;
+                        dirty = true;
+                    }
+                } else {
+                    boolean flowing = ITubingTarget.isCoolingWaterFlowing(level, coolingWaterPos);
+                    if (hasCoolingWater != flowing) {
+                        hasCoolingWater = flowing;
+                        dirty = true;
+                    }
                 }
             }
         } else if (hasCoolingWater) {

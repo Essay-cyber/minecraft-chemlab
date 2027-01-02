@@ -158,37 +158,64 @@ public class RetrosynthesisScreen extends Screen {
         // 左侧第 1 行：元素画笔
         this.elemButtons.clear();
         int lx = this.left + 6;
-        int elY = this.top + 25;
+        int elY = this.top + 24;
         int availL = this.leftPaneW - 6;
-        int elW = Math.max(14, (availL - (ELEMENTS.length - 1)) / ELEMENTS.length);
+        int elBaseW = (availL - (ELEMENTS.length - 1)) / ELEMENTS.length;
+        int elRem = (availL - (ELEMENTS.length - 1)) % ELEMENTS.length;
+        int ex = lx;
         for (int i = 0; i < ELEMENTS.length; i++) {
             final String el = ELEMENTS[i];
+            int btnW = elBaseW + (i < elRem ? 1 : 0);
             Button eb = Button.builder(Component.literal(el), b -> {
                 SHARED_CANVAS.setActiveElement(el);
-                if (SHARED_CANVAS.getActiveTool() == Tool.ERASE) {
+                Tool curTool = SHARED_CANVAS.getActiveTool();
+                if (curTool == Tool.ERASE || MoleculeDrawCanvas.isChargeTool(curTool)) {
                     SHARED_CANVAS.setActiveTool(Tool.BOND_1);
                 }
                 refreshToolStates();
-            }).bounds(lx + i * (elW + 1), elY, elW, 14).build();
+            }).bounds(ex, elY, btnW, 13).build();
+            ex += btnW + 1;
             this.elemButtons.add(eb);
             addRenderableWidget(eb);
         }
 
-        // 左侧第 2 行：键阶、环模板与操作按钮
+        // 左侧第 2 行：键阶与环模板
         this.toolButtons.clear();
-        int tlY = elY + 16;
-        String[] toolLabels = {"—", "=", "≡", "苯", "六", "五", "三", "擦", "撤", "整", "清"};
-        int tw = Math.max(14, (availL - (toolLabels.length - 1)) / toolLabels.length);
-        for (int i = 0; i < toolLabels.length; i++) {
+        int tlY1 = elY + 14;
+        String[] drawToolLabels = {"—", "=", "≡", "苯", "六", "五", "三"};
+        int dCount = drawToolLabels.length;
+        int dBaseW = (availL - (dCount - 1)) / dCount;
+        int dRem = (availL - (dCount - 1)) % dCount;
+        int tx = lx;
+        for (int i = 0; i < dCount; i++) {
             final int idx = i;
-            Button tb = Button.builder(Component.literal(toolLabels[i]), b -> onToolButton(idx))
-                    .bounds(lx + i * (tw + 1), tlY, tw, 14).build();
+            int btnW = dBaseW + (i < dRem ? 1 : 0);
+            Button tb = Button.builder(Component.literal(drawToolLabels[i]), b -> onToolButton(idx))
+                    .bounds(tx, tlY1, btnW, 13).build();
+            tx += btnW + 1;
+            this.toolButtons.add(tb);
+            addRenderableWidget(tb);
+        }
+
+        // 左侧第 3 行：形式电荷与编辑操作
+        int tlY2 = tlY1 + 14;
+        String[] editToolLabels = {"正+", "负-", "擦除", "撤销", "整理", "清空"};
+        int eCount = editToolLabels.length;
+        int eBaseW = (availL - (eCount - 1)) / eCount;
+        int eRem = (availL - (eCount - 1)) % eCount;
+        tx = lx;
+        for (int i = 0; i < eCount; i++) {
+            final int idx = dCount + i;
+            int btnW = eBaseW + (i < eRem ? 1 : 0);
+            Button tb = Button.builder(Component.literal(editToolLabels[i]), b -> onToolButton(idx))
+                    .bounds(tx, tlY2, btnW, 13).build();
+            tx += btnW + 1;
             this.toolButtons.add(tb);
             addRenderableWidget(tb);
         }
 
         // 画板区域
-        int canvasY = tlY + 16;
+        int canvasY = tlY2 + 15;
         int canvasH = (this.top + this.panelH - 36) - canvasY;
         SHARED_CANVAS.setBounds(lx, canvasY, availL, Math.max(96, canvasH));
 
@@ -231,10 +258,12 @@ public class RetrosynthesisScreen extends Screen {
             case 4 -> SHARED_CANVAS.setActiveTool(Tool.RING_6);
             case 5 -> SHARED_CANVAS.setActiveTool(Tool.RING_5);
             case 6 -> SHARED_CANVAS.setActiveTool(Tool.RING_3);
-            case 7 -> SHARED_CANVAS.setActiveTool(Tool.ERASE);
-            case 8 -> SHARED_CANVAS.undo();
-            case 9 -> SHARED_CANVAS.autoLayout();
-            case 10 -> SHARED_CANVAS.clear();
+            case 7 -> SHARED_CANVAS.setActiveTool(Tool.CHARGE_PLUS);
+            case 8 -> SHARED_CANVAS.setActiveTool(Tool.CHARGE_MINUS);
+            case 9 -> SHARED_CANVAS.setActiveTool(Tool.ERASE);
+            case 10 -> SHARED_CANVAS.undo();
+            case 11 -> SHARED_CANVAS.autoLayout();
+            case 12 -> SHARED_CANVAS.clear();
         }
         refreshToolStates();
     }
@@ -244,7 +273,11 @@ public class RetrosynthesisScreen extends Screen {
             elemButtons.get(i).active = !ELEMENTS[i].equals(SHARED_CANVAS.getActiveElement());
         }
         Tool t = SHARED_CANVAS.getActiveTool();
-        Tool[] map = {Tool.BOND_1, Tool.BOND_2, Tool.BOND_3, Tool.RING_BENZENE, Tool.RING_6, Tool.RING_5, Tool.RING_3, Tool.ERASE};
+        Tool[] map = {
+                Tool.BOND_1, Tool.BOND_2, Tool.BOND_3,
+                Tool.RING_BENZENE, Tool.RING_6, Tool.RING_5, Tool.RING_3,
+                Tool.CHARGE_PLUS, Tool.CHARGE_MINUS, Tool.ERASE
+        };
         for (int i = 0; i < map.length && i < toolButtons.size(); i++) {
             toolButtons.get(i).active = (t != map[i]);
         }
@@ -405,7 +438,8 @@ public class RetrosynthesisScreen extends Screen {
             g.drawString(this.font, "§7画板为空 · 可直接输入名称", fx, fy, 0xFF9AB0C8, false);
             return;
         }
-        String form = SHARED_CANVAS.getFormula();
+        String form = SHARED_CANVAS.getFormula()
+                + MoleculeGraph2D.formatChargeSuperscript(SHARED_CANVAS.getNetCharge());
         int bad = SHARED_CANVAS.getBadValenceCount();
         String msg = bad > 0
                 ? ("§c超价原子×" + bad + " §7| " + form)

@@ -41,6 +41,11 @@ public class AutoclaveBlockEntity extends ReactionFlaskBlockEntity {
     }
 
     @Override
+    public double getVesselVolumeLiters() {
+        return 1.00;
+    }
+
+    @Override
     public double getMaxSafePressurePa() {
         return AUTOCLAVE_MAX_SAFE_PRESSURE_PA;
     }
@@ -64,6 +69,7 @@ public class AutoclaveBlockEntity extends ReactionFlaskBlockEntity {
     /** UI 调温直接控制高压釜内置电加热目标温度（25~350°C），热响应平稳贴近真实 */
     @Override
     public void adjustDebugTemperatureC(double deltaC) {
+        if (!Double.isFinite(deltaC)) return;
         double nextC = Math.max(25.0, Math.min(AUTOCLAVE_MAX_TEMP_C, (heaterTargetTempK - 273.15) + deltaC));
         this.heaterTargetTempK = nextC + 273.15;
         this.queryDirty = true;
@@ -74,26 +80,27 @@ public class AutoclaveBlockEntity extends ReactionFlaskBlockEntity {
     public void resetTemperatureToRoom() {
         this.heaterTargetTempK = Mixture.ROOM_TEMP_K;
         this.mixture.setTemperatureK(Mixture.ROOM_TEMP_K);
-        this.queryDirty = true;
-        syncToClient();
-    }
-
-    /** 手动充压（单位 Pa，自动保证处于密闭状态，安全封顶 12.0 MPa） */
-    public void adjustManualPressurePa(double deltaPa) {
-        if (deltaPa > 0 && !this.sealed) {
-            this.sealed = true;
+        if (isEffectivelySealed()) {
+            recalculateSealedPressure();
         }
-        double next = Math.max(Mixture.ATM_PRESSURE_PA, Math.min(12_000_000.0, mixture.getPressurePa() + deltaPa));
-        mixture.setPressurePa(next);
         this.queryDirty = true;
+        invalidatePhaseCache();
         syncToClient();
     }
 
-    /** 放空阀一键泄压至常压 1.00 atm */
+    /** 高压反应釜严禁虚空加压，必须通过厚壁导气胶管连接高压气体钢瓶真实通气增压 */
+    public void adjustManualPressurePa(double deltaPa) {
+        // intentionally disabled: pressure must come from real gas moles via GasCylinderBlockEntity
+    }
+
+    /** 放空阀一键泄压至常压 1.00 atm（真实排放顶空过压气体） */
     public void ventPressure() {
-        mixture.setPressurePa(Mixture.ATM_PRESSURE_PA);
-        this.queryDirty = true;
-        syncToClient();
+        ventPressureWithAmount();
+    }
+
+    /** 放空阀一键泄压至常压并返回真实排出的气体摩尔数 */
+    public double ventPressureWithAmount() {
+        return ventExcessHeadspaceGas(Mixture.ATM_PRESSURE_PA);
     }
 
     @Override

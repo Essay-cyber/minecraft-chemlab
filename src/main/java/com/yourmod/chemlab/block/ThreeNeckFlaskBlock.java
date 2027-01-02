@@ -386,13 +386,13 @@ public class ThreeNeckFlaskBlock extends BaseEntityBlock {
                     return InteractionResult.CONSUME;
                 }
                 if (player.isShiftKeyDown() && !flask.getMixture().isEmpty()) {
-                    Mixture sample = flask.extractFraction(0.5);
+                    Mixture sample = flask.extractPourableNonGas(0.5);
                     var unstableRep = ReagentBottleItem.sanitizeForBottle(sample);
                     boolean hadGas = ReagentBottleItem.stripStrictPureGases(sample);
                     if (sample.isEmpty()) {
                         String emptyMsg = unstableRep.decomposedAny()
                                 ? "⚠ " + unstableRep.shortMessageZh() + "（分解气体已逸散，无法取样装瓶）"
-                                : "瓶内仅含常温纯气体，无法用玻璃试剂瓶取样（请使用气体钢瓶）";
+                                : "容器内仅有气态组分，请用导气胶管连接空钢瓶收集气体";
                         player.displayClientMessage(Component.literal(emptyMsg).withStyle(ChatFormatting.YELLOW), true);
                         return InteractionResult.CONSUME;
                     }
@@ -408,13 +408,13 @@ public class ThreeNeckFlaskBlock extends BaseEntityBlock {
                     return InteractionResult.CONSUME;
                 }
                 if (!player.isShiftKeyDown() && !flask.getMixture().isEmpty()) {
-                    Mixture all = flask.extractAllMixture();
+                    Mixture all = flask.extractPourableNonGas(1.0);
                     var unstableRep = ReagentBottleItem.sanitizeForBottle(all);
                     boolean hadGas = ReagentBottleItem.stripStrictPureGases(all);
                     if (all.isEmpty()) {
                         String emptyMsg = unstableRep.decomposedAny()
                                 ? "⚠ " + unstableRep.shortMessageZh() + "（分解气体已逸散）"
-                                : "瓶内仅含常温纯气体，无法用玻璃试剂瓶收集（请使用气体钢瓶）";
+                                : "容器内仅有气态组分，请用导气胶管连接空钢瓶收集气体";
                         player.displayClientMessage(Component.literal(emptyMsg).withStyle(ChatFormatting.YELLOW), true);
                         return InteractionResult.CONSUME;
                     }

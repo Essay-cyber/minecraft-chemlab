@@ -194,22 +194,28 @@ public class NmrSpectrometerBlockEntity extends BlockEntity {
                 }
                 return InteractionResult.sidedSuccess(level.isClientSide);
             }
-            String safeRecordLabel = RealisticSynthesisManager.hasHiddenSpecies(level, sample)
-                    ? (sample.getPresentSpecies().size() == 1
-                            ? RealisticSynthesisManager.unknownLabel(sample.getPresentSpecies().iterator().next())
-                            : "待表征混合物")
-                    : held.getHoverName().getString();
             if (!level.isClientSide) {
+                // 先执行光谱解锁判定，再计算记录标签，避免当次刚解锁的新分子仍冻结为“未知化合物 #XXXX”
+                if (level instanceof ServerLevel sl) {
+                    RealisticSynthesisManager.handleSpectralScan(
+                            sl, player instanceof ServerPlayer sp ? sp : null, sample, RealisticSynthesisManager.ScanType.NMR);
+                }
+                String safeRecordLabel = RealisticSynthesisManager.hasHiddenSpecies(level, sample)
+                        ? (sample.getPresentSpecies().size() == 1
+                                ? RealisticSynthesisManager.unknownLabel(sample.getPresentSpecies().iterator().next())
+                                : "待表征混合物")
+                        : held.getHoverName().getString();
                 addScanRecord(sample, safeRecordLabel);
                 this.scanAnimTicks = SCAN_ANIM_DURATION;
                 syncToClient();
                 level.playSound(null, worldPosition, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.35f, 1.55f);
                 level.playSound(null, worldPosition, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.5f, 1.35f);
-                if (level instanceof ServerLevel sl) {
-                    RealisticSynthesisManager.handleSpectralScan(
-                            sl, player instanceof ServerPlayer sp ? sp : null, sample, RealisticSynthesisManager.ScanType.NMR);
-                }
             } else {
+                String safeRecordLabel = RealisticSynthesisManager.hasHiddenSpecies(level, sample)
+                        ? (sample.getPresentSpecies().size() == 1
+                                ? RealisticSynthesisManager.unknownLabel(sample.getPresentSpecies().iterator().next())
+                                : "待表征混合物")
+                        : held.getHoverName().getString();
                 List<NmrScanRecord> preview = new ArrayList<>();
                 preview.add(new NmrScanRecord(sample.copy(), safeRecordLabel));
                 for (NmrScanRecord old : scanHistory) {

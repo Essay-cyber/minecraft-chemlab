@@ -1,5 +1,6 @@
 package com.yourmod.chemlab.core.model;
 
+import com.yourmod.chemlab.core.chemistry.SolubilityHelper;
 import com.yourmod.chemlab.core.live.PureJavaSmilesLayout;
 import com.yourmod.chemlab.core.live.PureJavaSmilesLayout.Atom;
 import com.yourmod.chemlab.core.live.PureJavaSmilesLayout.Bond;
@@ -203,8 +204,26 @@ public final class ChemPhysics {
             double aqAcidEquiv
     ) {
         if (smiles == null || smiles.isBlank() || Mixture.WATER_SMILES.equals(smiles)) return 0.0;
-        // 一切离子盐严格留水相
-        if (smiles.contains(".") && (smiles.contains("+") || smiles.contains("-"))) return 0.0;
+        // 二茂铁为中性亲脂有机金属夹心配合物，豁免离子盐拦截
+        boolean isFerrocene = "[Fe+2].c1cc[cH-]c1.c1cc[cH-]c1".equals(smiles);
+        // 一切离子盐与难溶无机沉淀/金属单质严格不进入有机相
+        if (!isFerrocene && smiles.contains(".") && (smiles.contains("+") || smiles.contains("-"))) return 0.0;
+        if (SolubilityHelper.isUniversallyInsoluble(smiles)) return 0.0;
+        // 纯无机物（不含碳）仅放行非极性卤素单质/硫单质可萃取进有机相
+        if (!smiles.contains("C") && !smiles.contains("c")) {
+            boolean nonpolarInorg = smiles.equals("II") || smiles.equals("BrBr") || smiles.equals("ClCl")
+                    || smiles.equals("[S]") || smiles.equals("S1SSSSSSS1");
+            if (!nonpolarInorg) return 0.0;
+        }
+        // 单片段净电荷非零有机离子（如单独的酚氧负离子/羧酸根/重氮正离子/吡啶鎓）严格留水相
+        if (!isFerrocene && (smiles.contains("+") || smiles.contains("-"))) {
+            MolGraph mg = PureJavaSmilesLayout.parseSmiles(smiles);
+            if (mg != null) {
+                int netQ = 0;
+                for (Atom a : mg.atoms) netQ += a.charge;
+                if (netQ != 0) return 0.0;
+            }
+        }
         if (smiles.equals("[Na+].[OH-]") || smiles.equals("[K+].[OH-]") || smiles.equals("[Li+].[OH-]")
                 || smiles.equals("O=S(=O)(O)O") || smiles.equals("Cl") || smiles.equals("Br") || smiles.equals("I")
                 || smiles.equals("O=[N+]([O-])O") || smiles.equals("O=P(O)(O)O")
@@ -230,6 +249,12 @@ public final class ChemPhysics {
         double r = Math.max(0.05, Math.min(20.0, phaseVolumeRatio));
         double kdr = kd * r;
         double frac = kdr / (1.0 + kdr);
+        // 经典不互溶有机萃取溶剂本体保持合理有机相留存下限
+        if ("CCOC(C)=O".equals(smiles)) {
+            frac = Math.max(frac, 0.94);
+        } else if ("CCCCO".equals(smiles)) {
+            frac = Math.max(frac, 0.90);
+        }
         return Math.max(0.001, Math.min(0.999, frac));
     }
 

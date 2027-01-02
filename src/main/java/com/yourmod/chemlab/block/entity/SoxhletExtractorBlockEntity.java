@@ -2,6 +2,7 @@ package com.yourmod.chemlab.block.entity;
 
 import com.yourmod.chemlab.block.LabStandBlock;
 import com.yourmod.chemlab.core.chemistry.ChemAnalyticsHelper;
+import com.yourmod.chemlab.core.chemistry.UnstableSpeciesHelper;
 import com.yourmod.chemlab.core.model.ILabHeatSource;
 import com.yourmod.chemlab.core.model.Mixture;
 import com.yourmod.chemlab.registry.ModBlockEntities;
@@ -81,18 +82,21 @@ public class SoxhletExtractorBlockEntity extends BlockEntity {
 
     public boolean loadMixtureIntoThimble(Mixture mix) {
         if (mix == null || mix.isEmpty() || remainingExtractMoles > 0.05) return false;
-        // 挑选混合物中极性最弱的有机组分作为主萃目标
+        Mixture cleaned = mix.copy();
+        UnstableSpeciesHelper.decomposeNonIsolableForIsolation(cleaned);
+        // 挑选混合物中极性最弱的非水/非离子盐有机组分作为主萃目标
         String best = null;
         double minPol = Double.MAX_VALUE;
-        for (String smi : mix.getPresentSpecies()) {
+        for (String smi : cleaned.getPresentSpecies()) {
             if ("O".equals(smi)) continue;
+            if (smi.contains(".") && (smi.contains("+") || smi.contains("-"))) continue;
             double pol = ChemAnalyticsHelper.estimatePolarity(smi);
             if (pol < minPol) { minPol = pol; best = smi; }
         }
         if (best == null) return false;
         thimbleTargetSmiles = best;
         thimbleLabel = "粗品滤纸套管";
-        remainingExtractMoles = mix.getMoles(best);
+        remainingExtractMoles = cleaned.getMoles(best);
         siphonLevel = 0.0f;
         cycleCount = 0;
         sync();

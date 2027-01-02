@@ -559,13 +559,25 @@ public final class ChemDatabase {
         return AcidCatalysisRules.describeCatalyst(req);
     }
 
-    /** 利用 reaction_products 倒排索引检索可逆反应的合成逆通道（返回 id < 0 的合成记录，带 LRU 缓存与 2K 分桶） */
+    /** 利用 reaction_products 倒排索引检索可逆反应的合成逆通道（兼容旧 5 参调用，默认敞口） */
     public List<ReactionRecord> querySyntheticReverseReactions(
             com.yourmod.chemlab.core.model.Mixture mixture,
             Set<String> catalysts,
             double tempK,
             boolean hasWater,
             Set<Integer> excludeForwardIds
+    ) {
+        return querySyntheticReverseReactions(mixture, catalysts, tempK, hasWater, excludeForwardIds, false);
+    }
+
+    /** 利用 reaction_products 倒排索引检索可逆反应的合成逆通道（支持敞口/密闭态区分，带 LRU 缓存与 2K 分桶） */
+    public List<ReactionRecord> querySyntheticReverseReactions(
+            com.yourmod.chemlab.core.model.Mixture mixture,
+            Set<String> catalysts,
+            double tempK,
+            boolean hasWater,
+            Set<Integer> excludeForwardIds,
+            boolean sealed
     ) {
         if (mixture == null || mixture.isEmpty()) return List.of();
         Set<String> presentSmiles = mixture.getPresentSpecies();
@@ -584,7 +596,8 @@ public final class ChemDatabase {
         long tempBucket = Math.round(tempK / 2.0);
         String revCacheKey = "REV|" + String.join("|", sortedSmiles) + "#" + String.join(",", sortedCats)
                 + "#" + tempBucket + "#" + hasWater + "#" + acidState + "#" + waterBucket
-                + "#" + (dehydOk ? 1 : 0) + (nitOk ? 1 : 0) + (hasLewis ? 1 : 0);
+                + "#" + (dehydOk ? 1 : 0) + (nitOk ? 1 : 0) + (hasLewis ? 1 : 0)
+                + "#" + (sealed ? "S" : "O");
 
         List<ReactionRecord> cached = reverseQueryCache.get(revCacheKey);
         if (cached != null) {
@@ -604,6 +617,7 @@ public final class ChemDatabase {
                 if (connection == null) return List.of();
             }
             String placeholders = String.join(",", Collections.nCopies(sortedSmiles.size(), "?"));
+            String gasFilter = sealed ? "" : "AND r.releases_gas = 0";
             String sql = """
                 SELECT r.*
                 FROM reactions r
@@ -611,7 +625,7 @@ public final class ChemDatabase {
                 WHERE rp.product_smiles IN (%s)
                   AND r.min_temp_k <= ?
                   AND r.max_temp_k >= ?
-                  AND r.releases_gas = 0
+                  %s
                   AND (? = 0 OR r.water_sensitive = 0)
                 GROUP BY r.id
                 HAVING COUNT(DISTINCT rp.product_smiles) = (
@@ -620,7 +634,7 @@ public final class ChemDatabase {
                     WHERE rp2.reaction_id = r.id
                 )
                 LIMIT 30
-            """.formatted(placeholders);
+            """.formatted(placeholders, gasFilter);
             List<ReactionRecord> revList = new ArrayList<>();
             try (PreparedStatement ps = connection.prepareStatement(sql)) {
                 int idx = 1;
@@ -644,7 +658,7 @@ public final class ChemDatabase {
                                 rs.getDouble("enthalpy_kj"), rs.getInt("releases_gas") != 0,
                                 rs.getString("source")
                         );
-                        if (!com.yourmod.chemlab.core.chemistry.ReactionEquilibrium.isTrueBidirectionalEquilibrium(fwd)) {
+                        if (!com.yourmod.chemlab.core.chemistry.ReactionEquilibrium.isTrueBidirectionalEquilibrium(fwd, sealed)) {
                             continue;
                         }
                         revList.add(new ReactionRecord(
@@ -1389,7 +1403,7 @@ public final class ChemDatabase {
     }
 
 
-    private static final String BUILTIN_LIBRARY_VERSION = "2026.12.v51_purge_legacy_live_da";
+    private static final String BUILTIN_LIBRARY_VERSION = "2026.12.v53_fix_solid_liquid_physics";
 
     /**
      * 旧存档平滑迁移：基于 db_meta 版本号自动增量同步新增的内置化合物与反应（严格保留玩家自定义与实时推演记录，避免 ID 冲突）。
@@ -1851,6 +1865,8 @@ public final class ChemDatabase {
                     repairDistorted3dGraph2dInPlace(st);
                     // 原地修复旧存档中占位符化合物名称（如 "酮类衍生物 (C10H7Br2ClO2)"、"合成烯烃产物 (...)"）
                     repairPlaceholderCompoundNamesInPlace(st);
+                    // v52: 归并旧存档中 8 组分裂重复 SMILES、去重重复内置反应
+                    mergeSplitCanonicalSmilesInPlace(st);
                     rebuildReactionProductsIndex();
                 } finally {
                     try {
@@ -1884,13 +1900,13 @@ public final class ChemDatabase {
                            OR name_zh LIKE '有机钠盐 (%' OR name_zh LIKE '硝基有机物 (%'
                            OR name_zh LIKE '芳基重氮盐%' OR name_zh LIKE '%芳基环%'
                            OR name_zh LIKE '%芳基双环%' OR name_zh LIKE '%芳基多环%'
-                           OR name_zh LIKE '%环甲烷%' OR name_zh LIKE '%环甲胺%' OR name_zh LIKE '%环乙烷%')
+                           OR name_zh LIKE '%环甲烷%' OR name_zh LIKE '%环甲胺%' OR name_zh LIKE '%环甲醇%' OR name_zh LIKE '%环乙烷%' OR name_zh LIKE '%环乙胺%')
                 """);
             } catch (SQLException ignored) {}
 
             List<String[]> toUpdate = new ArrayList<>();
             try (ResultSet rs = st.executeQuery(
-                    "SELECT smiles, name_zh, formula FROM compounds WHERE is_live = 1 OR name_zh LIKE '%衍生物 (%' OR name_zh LIKE '合成%' OR name_zh LIKE '有机化合物 (%' OR name_zh LIKE '芳基重氮盐%' OR name_zh LIKE '%芳基环%' OR name_zh LIKE '%芳基双环%' OR name_zh LIKE '%芳基多环%' OR name_zh LIKE '%环甲烷%' OR name_zh LIKE '%环甲胺%' OR name_zh LIKE '%环乙烷%'")) {
+                    "SELECT smiles, name_zh, formula FROM compounds WHERE is_live = 1 OR name_zh LIKE '%衍生物 (%' OR name_zh LIKE '合成%' OR name_zh LIKE '有机化合物 (%' OR name_zh LIKE '芳基重氮盐%' OR name_zh LIKE '%芳基环%' OR name_zh LIKE '%芳基双环%' OR name_zh LIKE '%芳基多环%' OR name_zh LIKE '%环甲烷%' OR name_zh LIKE '%环甲胺%' OR name_zh LIKE '%环甲醇%' OR name_zh LIKE '%环乙烷%' OR name_zh LIKE '%环乙胺%'")) {
                 while (rs.next()) {
                     String smi = rs.getString(1);
                     String oldName = rs.getString(2);
@@ -1919,6 +1935,131 @@ public final class ChemDatabase {
             }
         } catch (Exception e) {
             LOGGER.warn("[ChemLab] 修复旧存档占位符化合物名称时发生异常: {}", e.getMessage());
+        }
+    }
+
+    /** v52: 归并旧存档中 8 组分裂重复 SMILES，清理重复内置反应与废弃旧化合物行 */
+    private void mergeSplitCanonicalSmilesInPlace(Statement st) {
+        Map<String, String> mergeMap = Map.of(
+                "CCC(=O)C", "CCC(C)=O",
+                "Cc1[nH]c2ccccc2c1", "Cc1cc2ccccc2[nH]1",
+                "[Cl][Zn][Cl]", "Cl[Zn]Cl",
+                "O=C(N=[N+]=[N-])c1ccccc1", "[N-]=[N+]=NC(=O)c1ccccc1",
+                "O=C1CCC=C1", "O=C1C=CCC1",
+                "O=C1CCCC=C1", "O=C1C=CCCC1",
+                "O=C1c2ccccc2C(=O)c2ccccc12", "O=C1c2ccccc2C(=O)c2ccccc21",
+                "[O]=[Mn]=[O]", "O=[Mn]=O"
+        );
+        try {
+            List<Object[]> updates = new ArrayList<>();
+            Map<String, List<Integer>> builtinBySig = new HashMap<>();
+            try (ResultSet rs = st.executeQuery(
+                    "SELECT id, reactants_json, products_json, catalyst, source FROM reactions ORDER BY id ASC")) {
+                while (rs.next()) {
+                    int id = rs.getInt(1);
+                    String rj = rs.getString(2);
+                    String pj = rs.getString(3);
+                    String cat = rs.getString(4);
+                    String src = rs.getString(5);
+
+                    Map<String, Double> rm = GSON.fromJson(rj, MAP_TYPE);
+                    Map<String, Double> pm = GSON.fromJson(pj, MAP_TYPE);
+                    if (rm == null || pm == null) continue;
+
+                    boolean changed = false;
+                    TreeMap<String, Double> newRm = new TreeMap<>();
+                    for (Map.Entry<String, Double> e : rm.entrySet()) {
+                        String nk = mergeMap.getOrDefault(e.getKey(), e.getKey());
+                        if (!nk.equals(e.getKey())) changed = true;
+                        newRm.merge(nk, e.getValue(), Double::sum);
+                    }
+                    TreeMap<String, Double> newPm = new TreeMap<>();
+                    for (Map.Entry<String, Double> e : pm.entrySet()) {
+                        String nk = mergeMap.getOrDefault(e.getKey(), e.getKey());
+                        if (!nk.equals(e.getKey())) changed = true;
+                        newPm.merge(nk, e.getValue(), Double::sum);
+                    }
+                    String newCat = cat != null ? mergeMap.getOrDefault(cat, cat) : null;
+                    if (cat != null && !cat.equals(newCat)) changed = true;
+
+                    String newRj = GSON.toJson(newRm);
+                    String newPj = GSON.toJson(newPm);
+                    if (changed) {
+                        updates.add(new Object[]{newRj, newPj, newCat, newRm.size(), id});
+                    }
+                    if ("builtin".equals(src)) {
+                        String sig = newRj + "|" + newPj + "|" + (newCat == null ? "" : newCat);
+                        builtinBySig.computeIfAbsent(sig, k -> new ArrayList<>()).add(id);
+                    }
+                }
+            }
+            if (!updates.isEmpty()) {
+                try (PreparedStatement ps = connection.prepareStatement(
+                        "UPDATE reactions SET reactants_json = ?, products_json = ?, catalyst = ?, reactant_count = ? WHERE id = ?")) {
+                    for (Object[] u : updates) {
+                        ps.setString(1, (String) u[0]);
+                        ps.setString(2, (String) u[1]);
+                        if (u[2] == null) ps.setNull(3, Types.VARCHAR);
+                        else ps.setString(3, (String) u[2]);
+                        ps.setInt(4, (Integer) u[3]);
+                        ps.setInt(5, (Integer) u[4]);
+                        ps.addBatch();
+                    }
+                    ps.executeBatch();
+                }
+            }
+            List<Integer> dupIds = new ArrayList<>();
+            for (List<Integer> ids : builtinBySig.values()) {
+                if (ids.size() > 1) {
+                    for (int i = 1; i < ids.size(); i++) {
+                        dupIds.add(ids.get(i));
+                    }
+                }
+            }
+            if (!dupIds.isEmpty()) {
+                try (PreparedStatement delR = connection.prepareStatement("DELETE FROM reactions WHERE id = ?")) {
+                    for (int did : dupIds) {
+                        delR.setInt(1, did);
+                        delR.addBatch();
+                    }
+                    delR.executeBatch();
+                }
+            }
+            // 删除 8 条已归并的旧重复化合物行（仅当新规范 SMILES 已存在，避免误删唯一条目）
+            try (PreparedStatement delC = connection.prepareStatement(
+                    "DELETE FROM compounds WHERE smiles = ? AND EXISTS (SELECT 1 FROM compounds c2 WHERE c2.smiles = ?)")) {
+                for (Map.Entry<String, String> e : mergeMap.entrySet()) {
+                    delC.setString(1, e.getKey());
+                    delC.setString(2, e.getValue());
+                    delC.addBatch();
+                }
+                delC.executeBatch();
+            }
+            // 同步重建 reaction_reactants 索引，确保归并后的底物能被准确检索
+            st.execute("DELETE FROM reaction_reactants");
+            List<Object[]> rrRows = new ArrayList<>();
+            try (ResultSet rs = st.executeQuery("SELECT id, reactants_json FROM reactions")) {
+                while (rs.next()) {
+                    int rid = rs.getInt(1);
+                    Map<String, Double> rm = GSON.fromJson(rs.getString(2), MAP_TYPE);
+                    if (rm == null) continue;
+                    for (String s : rm.keySet()) rrRows.add(new Object[]{s, rid});
+                }
+            }
+            try (PreparedStatement ins = connection.prepareStatement(
+                    "INSERT INTO reaction_reactants (reactant_smiles, reaction_id) VALUES (?, ?)")) {
+                for (Object[] row : rrRows) {
+                    ins.setString(1, (String) row[0]);
+                    ins.setInt(2, (Integer) row[1]);
+                    ins.addBatch();
+                }
+                ins.executeBatch();
+            }
+            if (!updates.isEmpty() || !dupIds.isEmpty()) {
+                LOGGER.info("[ChemLab] v52 旧存档 SMILES 归并完成：重写 {} 条反应，清理 {} 条重复内置反应", updates.size(), dupIds.size());
+            }
+        } catch (Exception e) {
+            LOGGER.warn("[ChemLab] v52 归并旧存档分裂 SMILES 时发生异常: {}", e.getMessage());
         }
     }
 
